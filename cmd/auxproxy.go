@@ -1,0 +1,75 @@
+package main
+
+import (
+	"flag"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"auxproxy/pkg/configmanager"
+	"auxproxy/pkg/grpcserver"
+	"auxproxy/pkg/healthchecker"
+	"auxproxy/pkg/processmanager"
+	"auxproxy/pkg/utils/clients"
+	"auxproxy/pkg/utils/log"
+)
+
+type Options struct {
+	auxProxyAddr string
+	gatewayAddr  string
+	grpcAddr     string
+}
+
+var opts Options
+
+func init() {
+	flag.StringVar(&opts.auxProxyAddr, "auxproxy-address", "0.0.0.0:10000", "auxproxy address")
+	flag.StringVar(&opts.gatewayAddr, "gateway-address", "0.0.0.0:9999", "application gateway address")
+	flag.StringVar(&opts.grpcAddr, "grpc-address", "localhost:10001", "grpc address, this should listen at localhost, or we can not get right peer ip")
+}
+
+func main() {
+	flag.Parse()
+
+	// 1. init process manager
+	processmanager.InitProcessManager(60 * time.Second)
+
+	// 2. init config manager
+	_, p, err := net.SplitHostPort(opts.auxProxyAddr)
+	if err != nil {
+		log.SugarLogger.Errorf("[main] invalid auxproxy addr %s", opts.auxProxyAddr)
+		return
+	}
+	err = configmanager.InitConfigManager(opts.gatewayAddr, p, 60*time.Second)
+	if err != nil {
+		log.SugarLogger.Errorf("[main] failed to init config manager for %v", err)
+		return
+	}
+
+	// 3. init gateway client
+	clients.InitGatewayClient(opts.gatewayAddr)
+
+	// 4. let config manager to get runtime config
+	configmanager.ConfMgr.Work()
+
+	// wait for config manager to get config
+	for !configmanager.ConfMgr.ConfigGetFlag {
+	}
+
+	// 5. init and start grpc server
+	grpcserver.InitGrpcServer(configmanager.ConfMgr.Config.FleetID, configmanager.ConfMgr.Config.InstanceID, opts.grpcAddr)
+	grpcserver.GServer.Work()
+
+	// 6. init and start health checker
+	healthchecker.InitHealthChecker(30 * time.Second)
+	healthchecker.HChecker.Work()
+
+	// 5. let process manager to start process
+	processmanager.ProcessMgr.Work()
+
+	c := make(chan os.Signal)
+	signal.Notify(c, syscall.SIGINT, syscall.SIGTERM)
+	<-c
+}
