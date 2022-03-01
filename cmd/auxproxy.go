@@ -1,6 +1,7 @@
 package main
 
 import (
+	"auxproxy/pkg/httpserver"
 	"flag"
 	"net"
 	"os"
@@ -61,6 +62,9 @@ func main() {
 	// 5. init and start grpc server
 	grpcserver.InitGrpcServer(configmanager.ConfMgr.Config.FleetID, configmanager.ConfMgr.Config.InstanceID, opts.grpcAddr)
 	grpcserver.GServer.Work()
+
+	httpserver.InitHttpServer(opts.auxProxyAddr)
+	httpserver.Server.Work()
 
 	// 6. init and start health checker
 	healthchecker.InitHealthChecker(30 * time.Second)

@@ -131,3 +131,34 @@ func (g *GatewayClient) ListProcesses(instanceID string) (*apis.ListAppProcesses
 
 	return &res, nil
 }
+
+func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServerSessionRequestForAuxProxy) (*apis.UpdateServerSessionResponse, error) {
+	data, err := json.Marshal(r)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to marshal update server sesion request for %v", err)
+		return nil, err
+	}
+
+	url := fmt.Sprintf("http://%s/v1/server-sessions/%s/state", g.GatewayAddr, id)
+	log.SugarLogger.Infof("[gateway client] update server sesssionstatete url %s", url)
+	req, err := clients.NewRequest("PUT", url, map[string][]string{}, bytes.NewReader(data))
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to create update server session request for %v", err)
+		return nil, err
+	}
+
+	code, buf, _, err := clients.DoRequest(g.Cli, req)
+	if err != nil || code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do update server session request, status code %d error %v", code, err)
+		return nil, err
+	}
+
+	var res apis.UpdateServerSessionResponse
+	err = json.Unmarshal(buf, &res)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to unmarshal update server session response for %v", err)
+		return nil, err
+	}
+
+	return &res, nil
+}

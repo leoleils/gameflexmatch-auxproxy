@@ -4,6 +4,7 @@ import (
 	"auxproxy/pkg/configmanager"
 	"auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
+	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/server-session"
 	"context"
 	"fmt"
 	"net"
@@ -138,3 +139,40 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 
 	return &auxproxyservice.AuxProxyResponse{}, nil
 }
+
+func (g *GrpcServer) ActivateGameServerSession(ctx context.Context,
+	req *auxproxyservice.ActivateGameServerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
+
+	log.SugarLogger.Infof("[sdk server] grpc sever receive ActivateGameServerSession")
+	// active server session to gateway
+	r := &apis.UpdateServerSessionRequestForAuxProxy{
+		State:       server_session.StateActive,
+		StateReason: "process server session ready",
+	}
+	_, err := clients.GWClient.UpdateServerSessionState(req.GameServerSessionId, r)
+	if err != nil {
+		log.SugarLogger.Errorf("[sdk server] failed to update server session to gateway for %v", err)
+		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to update server session to gateway")
+	}
+	log.SugarLogger.Infof("[sdk server] success update server session id %s with req %v to gateway", req.GameServerSessionId, r)
+	return &auxproxyservice.AuxProxyResponse{}, nil
+}
+
+func (g *GrpcServer) TerminateGameServerSession(ctx context.Context,
+	req *auxproxyservice.TerminateGameServerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
+
+	// termintate server session to gateway
+	r := &apis.UpdateServerSessionRequestForAuxProxy{
+		State:       server_session.StateTerminated,
+		StateReason: "process terminate the server session",
+	}
+	_, err := clients.GWClient.UpdateServerSessionState(req.GameServerSessionId, r)
+	if err != nil {
+		log.SugarLogger.Errorf("[sdk server] failed to update server session to gateway for %v", err)
+		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to update server session to gateway")
+	}
+	log.SugarLogger.Infof("[sdk server] success update server session id %s with req %v to gateway", req.GameServerSessionId, r)
+	return &auxproxyservice.AuxProxyResponse{}, nil
+
+}
+
