@@ -1,12 +1,12 @@
 package httpserver
 
 import (
-	"auxproxy/pkg/healthchecker"
-	"auxproxy/pkg/utils/log"
-	"auxproxy/pkg/utils/sdk/processservice"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
 	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/server-session"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/utils/errors"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/sdk/processservice"
 	context2 "context"
 	"encoding/json"
 	"github.com/beego/beego/v2/server/web"
@@ -16,7 +16,7 @@ import (
 )
 
 type HttpSever struct {
-	Addr string
+	Addr       string
 	httpServer *web.HttpServer
 }
 
@@ -38,8 +38,6 @@ func InitHttpServer(addr string) {
 	})
 }
 
-
-
 func (h *HttpSever) Work() {
 	go func() {
 		h.httpServer.Run(h.Addr)
@@ -55,7 +53,6 @@ func StartServerSession(ctx *context.Context) {
 		ctx.JSONResp(errors.NewBadRequestError())
 		return
 	}
-
 
 	process, err := healthchecker.HChecker.ReadProcess(ss.PID)
 	if err != nil {
@@ -115,4 +112,3 @@ func cover2GameProperties(ssProperties string) []*processservice.GameProperty {
 	return rsl
 
 }
-

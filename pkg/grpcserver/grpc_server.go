@@ -1,19 +1,19 @@
 package grpcserver
 
 import (
-	"auxproxy/pkg/configmanager"
-	"auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
 	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/server-session"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"context"
 	"fmt"
 	"net"
 	"sync"
 
-	"auxproxy/pkg/healthchecker"
-	grpc_helper "auxproxy/pkg/utils/grpc-helper"
-	"auxproxy/pkg/utils/log"
-	auxproxyservice "auxproxy/pkg/utils/sdk/auxproxy_service"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
+	grpc_helper "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/grpc-helper"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
+	auxproxyservice "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/sdk/auxproxy_service"
 	"google.golang.org/grpc"
 )
 
@@ -175,4 +175,3 @@ func (g *GrpcServer) TerminateGameServerSession(ctx context.Context,
 	return &auxproxyservice.AuxProxyResponse{}, nil
 
 }
-

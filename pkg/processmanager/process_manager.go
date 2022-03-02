@@ -1,7 +1,7 @@
 package processmanager
 
 import (
-	"auxproxy/pkg/utils/log"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 	"os"
 	"os/exec"
 	"strings"

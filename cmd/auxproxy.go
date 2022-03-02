@@ -1,7 +1,7 @@
 package main
 
 import (
-	"auxproxy/pkg/httpserver"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/httpserver"
 	"flag"
 	"net"
 	"os"
@@ -9,12 +9,12 @@ import (
 	"syscall"
 	"time"
 
-	"auxproxy/pkg/configmanager"
-	"auxproxy/pkg/grpcserver"
-	"auxproxy/pkg/healthchecker"
-	"auxproxy/pkg/processmanager"
-	"auxproxy/pkg/utils/clients"
-	"auxproxy/pkg/utils/log"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/grpcserver"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 )
 
 type Options struct {

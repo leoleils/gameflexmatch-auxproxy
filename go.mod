@@ -1,4 +1,4 @@
-module auxproxy
+module codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy
 
 go 1.16
 

@@ -1,7 +1,7 @@
 package configmanager
 
 import (
-	"auxproxy/pkg/processmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"auxproxy/pkg/utils/clients"
-	"auxproxy/pkg/utils/log"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 )
 
 const (
