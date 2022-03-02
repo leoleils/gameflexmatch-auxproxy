@@ -36,7 +36,7 @@ func NewGameServerGrpcSdkServiceClient(cc grpc.ClientConnInterface) GameServerGr
 
 func (c *gameServerGrpcSdkServiceClient) OnHealthCheck(ctx context.Context, in *HealthCheckRequest, opts ...grpc.CallOption) (*HealthCheckResponse, error) {
 	out := new(HealthCheckResponse)
-	err := c.cc.Invoke(ctx, "/proto.GameServerGrpcSdkService/OnHealthCheck", in, out, opts...)
+	err := c.cc.Invoke(ctx, "/processService.GameServerGrpcSdkService/OnHealthCheck", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func (c *gameServerGrpcSdkServiceClient) OnHealthCheck(ctx context.Context, in *
 
 func (c *gameServerGrpcSdkServiceClient) OnStartGameServerSession(ctx context.Context, in *StartGameServerSessionRequest, opts ...grpc.CallOption) (*ProcessResponse, error) {
 	out := new(ProcessResponse)
-	err := c.cc.Invoke(ctx, "/proto.GameServerGrpcSdkService/OnStartGameServerSession", in, out, opts...)
+	err := c.cc.Invoke(ctx, "/processService.GameServerGrpcSdkService/OnStartGameServerSession", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func (c *gameServerGrpcSdkServiceClient) OnStartGameServerSession(ctx context.Co
 
 func (c *gameServerGrpcSdkServiceClient) OnProcessTerminate(ctx context.Context, in *ProcessTerminateRequest, opts ...grpc.CallOption) (*ProcessResponse, error) {
 	out := new(ProcessResponse)
-	err := c.cc.Invoke(ctx, "/proto.GameServerGrpcSdkService/OnProcessTerminate", in, out, opts...)
+	err := c.cc.Invoke(ctx, "/processService.GameServerGrpcSdkService/OnProcessTerminate", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +111,7 @@ func _GameServerGrpcSdkService_OnHealthCheck_Handler(srv interface{}, ctx contex
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/proto.GameServerGrpcSdkService/OnHealthCheck",
+		FullMethod: "/processService.GameServerGrpcSdkService/OnHealthCheck",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(GameServerGrpcSdkServiceServer).OnHealthCheck(ctx, req.(*HealthCheckRequest))
@@ -129,7 +129,7 @@ func _GameServerGrpcSdkService_OnStartGameServerSession_Handler(srv interface{},
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/proto.GameServerGrpcSdkService/OnStartGameServerSession",
+		FullMethod: "/processService.GameServerGrpcSdkService/OnStartGameServerSession",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(GameServerGrpcSdkServiceServer).OnStartGameServerSession(ctx, req.(*StartGameServerSessionRequest))
@@ -147,7 +147,7 @@ func _GameServerGrpcSdkService_OnProcessTerminate_Handler(srv interface{}, ctx c
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/proto.GameServerGrpcSdkService/OnProcessTerminate",
+		FullMethod: "/processService.GameServerGrpcSdkService/OnProcessTerminate",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(GameServerGrpcSdkServiceServer).OnProcessTerminate(ctx, req.(*ProcessTerminateRequest))
@@ -159,7 +159,7 @@ func _GameServerGrpcSdkService_OnProcessTerminate_Handler(srv interface{}, ctx c
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var GameServerGrpcSdkService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "proto.GameServerGrpcSdkService",
+	ServiceName: "processService.GameServerGrpcSdkService",
 	HandlerType: (*GameServerGrpcSdkServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
