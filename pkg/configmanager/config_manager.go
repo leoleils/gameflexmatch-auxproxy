@@ -50,6 +50,8 @@ type ConfigManager struct {
 
 	ConfigGetFlag bool
 	Config        Config
+
+	StopChan chan int
 }
 
 var ConfMgr *ConfigManager
@@ -105,6 +107,7 @@ func InitConfigManager(gatewayAddr string, auxProxyPortStr string, interval time
 			GatewayAddr:                   gatewayAddr,
 			AuxProxyPort:                  auxProxyPort,
 			RuntimeConfigurationQueryPath: fmt.Sprintf("http://%s/v1/runtime-configuration/%s", gatewayAddr, fleetID),
+			ConfigGetFlag:                 false,
 			Config: Config{
 				FleetID:       fleetID,
 				InstanceID:    instanceID,
@@ -112,10 +115,15 @@ func InitConfigManager(gatewayAddr string, auxProxyPortStr string, interval time
 				PrivateIP:     privateIP,
 				RuntimeConfig: RuntimeConfiguration{},
 			},
+			StopChan: make(chan int),
 		}
 	})
 
 	return retErr
+}
+
+func (c *ConfigManager) Stop() {
+	c.StopChan <- 1
 }
 
 func (c *ConfigManager) Work() {
@@ -129,6 +137,9 @@ func (c *ConfigManager) Work() {
 			select {
 			case <-ticker.C:
 			case <-firstChan:
+			case <-c.StopChan:
+				log.SugarLogger.Infof("[config manager] get config stopped")
+				return
 			}
 
 			req, err := clients.NewRequest("GET", c.RuntimeConfigurationQueryPath, map[string][]string{}, nil)

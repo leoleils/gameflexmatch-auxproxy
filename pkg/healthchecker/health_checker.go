@@ -1,6 +1,10 @@
 package healthchecker
 
 import (
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
+	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/app-process"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"context"
 	"fmt"
 	"sync"
@@ -8,10 +12,6 @@ import (
 
 	"google.golang.org/grpc"
 
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
-	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/app-process"
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/sdk/processservice"
 )
@@ -29,6 +29,8 @@ type Process struct {
 type HealthChecker struct {
 	checkInterval time.Duration
 	processes     sync.Map
+
+	stopChan chan int
 }
 
 var HChecker *HealthChecker
@@ -40,6 +42,7 @@ func InitHealthChecker(interval time.Duration) {
 		HChecker = &HealthChecker{
 			checkInterval: interval,
 			processes:     sync.Map{},
+			stopChan:      make(chan int),
 		}
 	})
 }
@@ -56,6 +59,23 @@ func (h *HealthChecker) ReadProcess(pid int) (*Process, error) {
 	}
 
 	return existedProcess, nil
+}
+
+func (h *HealthChecker) ListProcesses() []*Process {
+	var pros []*Process
+
+	h.processes.Range(func(key, value interface{}) bool {
+		pro, ok := value.(*Process)
+		if !ok {
+			fmt.Errorf("value %v is not a process pointer", value)
+		}
+
+		pros = append(pros, pro)
+
+		return true
+	})
+
+	return pros
 }
 
 func (h *HealthChecker) CreateProcess(pid int, process *Process) error {
@@ -82,60 +102,68 @@ func (h *HealthChecker) DeleteProcess(pid int) error {
 	return nil
 }
 
+func (h *HealthChecker) Stop() {
+	h.stopChan <- 1
+}
+
 func (h *HealthChecker) Work() {
 	go func() {
 		ticker := time.NewTicker(h.checkInterval)
 		for {
 			select {
 			case <-ticker.C:
-				log.SugarLogger.Infof("[health checker] time to check process status (every %v)", h.checkInterval)
-				h.processes.Range(func(key, value interface{}) bool {
-					p, ok := value.(*Process)
-					if !ok {
-						log.SugarLogger.Errorf("[health checker] value %v not a process pointer", value)
-						return false
-					}
-
-					if p.IP == "" || p.GrpcPort == 0 {
-						log.SugarLogger.Errorf("process %v is not ready", p)
-						return false
-					}
-
-					// check health
-					ctx := context.Background()
-					res, err := p.Client.OnHealthCheck(ctx, &processservice.HealthCheckRequest{})
-					if err != nil {
-						log.SugarLogger.Errorf("failed to invoke a health check to process %v for %v", p, err)
-						if processmanager.ProcessMgr.IsProcessExisted(p.PID) {
-							err := clients.GWClient.DeleteProcess(p.Id)
-							if err != nil {
-								log.SugarLogger.Errorf("[health checker] failed to delete not running process %v for %v", p, err)
-								return false
-							}
-							h.processes.Delete(p.Id)
-						}
-						return false
-					}
-
-					switch res.HealthStatus {
-					case false:
-						p.Status = app_process.StateError
-					case true:
-						p.Status = app_process.StateActive
-					}
-
-					r := &apis.UpdateAppProcessRequest{
-						State: p.Status,
-					}
-					_, err = clients.GWClient.UpdateProcess(p.Id, r)
-					if err != nil {
-						log.SugarLogger.Errorf("[health checker] failed to update process for %v", err)
-					}
-
-					log.SugarLogger.Infof("[health checker] suceed to update process %v", p)
-					return true
-				})
+			case <-h.stopChan:
+				log.SugarLogger.Infof("[health checker] health check stopped")
+				return
 			}
+			log.SugarLogger.Infof("[health checker] time to check process status (every %v)", h.checkInterval)
+			h.processes.Range(func(key, value interface{}) bool {
+				p, ok := value.(*Process)
+				if !ok {
+					log.SugarLogger.Errorf("[health checker] value %v not a process pointer", value)
+					return true
+				}
+
+				if p.IP == "" || p.GrpcPort == 0 {
+					log.SugarLogger.Errorf("process %v is not ready", p)
+					return true
+				}
+
+				// check health
+				ctx := context.Background()
+				res, err := p.Client.OnHealthCheck(ctx, &processservice.HealthCheckRequest{})
+				if err != nil {
+					log.SugarLogger.Errorf("failed to invoke a health check to process %v for %v", p, err)
+					if !processmanager.ProcessMgr.IsProcessExisted(p.PID) {
+						r := &apis.UpdateAppProcessRequest{State: app_process.StateTerminated}
+						_, err := clients.GWClient.UpdateProcess(p.Id, r)
+						if err != nil {
+							log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway for %v", p, err)
+							return true
+						}
+						h.processes.Delete(p.PID)
+					}
+					return false
+				}
+
+				switch res.HealthStatus {
+				case false:
+					p.Status = app_process.StateError
+				case true:
+					p.Status = app_process.StateActive
+				}
+
+				r := &apis.UpdateAppProcessRequest{
+					State: p.Status,
+				}
+				_, err = clients.GWClient.UpdateProcess(p.Id, r)
+				if err != nil {
+					log.SugarLogger.Errorf("[health checker] failed to update process for %v", err)
+				}
+
+				log.SugarLogger.Infof("[health checker] suceed to update process %v", p)
+				return true
+			})
 		}
 	}()
 

@@ -2,6 +2,7 @@ package grpcserver
 
 import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
+	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/app-process"
 	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/server-session"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
@@ -111,9 +112,9 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to get ip and port from request")
 	}
 
-	log.SugarLogger.Infof("[sdk server] succeed to get a process ending signal from %s:%s", ip, port)
-
 	pid := int(req.Pid)
+
+	log.SugarLogger.Infof("[sdk server] succeed to get a process ending signal from %s:%s with pid %d", ip, port, pid)
 
 	pro, err := healthchecker.HChecker.ReadProcess(pid)
 	if err != nil {
@@ -121,14 +122,17 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to read a process before deleting process from health checker")
 	}
 
-	// 1. delete app process to gateway
-	err = clients.GWClient.DeleteProcess(pro.Id)
+	// 1. set app process terminated to gateway
+	r := &apis.UpdateAppProcessRequest{
+		State: app_process.StateTerminated,
+	}
+	_, err = clients.GWClient.UpdateProcess(pro.Id, r)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to delete process to gateway for %v", err)
 		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to delete process to gateway")
 	}
 
-	log.SugarLogger.Infof("[sdk server] succeed to delete an app process to app gateway")
+	log.SugarLogger.Infof("[sdk server] succeed to set an app process %s to terminated to app gateway", pro.Id)
 
 	// 2. delete process info in health checker
 	err = healthchecker.HChecker.DeleteProcess(pid)

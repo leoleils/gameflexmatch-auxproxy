@@ -35,6 +35,8 @@ func InitHttpServer(addr string) {
 
 		// register router
 		Server.httpServer.Post("/v1/auxproxy/start-server-session", StartServerSession)
+		Server.httpServer.Post("/v1/cleanup", StartCleanUp)
+		Server.httpServer.Get("/v1/cleanup-state", ShowCleanUpState)
 	})
 }
 
