@@ -3,12 +3,14 @@ package grpcserver
 import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
 	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/app-process"
+	client_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/client-session"
 	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/server-session"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"context"
 	"fmt"
 	"net"
+	"strconv"
 	"sync"
 
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
@@ -178,4 +180,145 @@ func (g *GrpcServer) TerminateGameServerSession(ctx context.Context,
 	log.SugarLogger.Infof("[sdk server] success update server session id %s with req %v to gateway", req.GameServerSessionId, r)
 	return &auxproxyservice.AuxProxyResponse{}, nil
 
+}
+
+//玩家加入 改变状态,server session 中的client session count加1
+func (g *GrpcServer) AcceptPlayerSession(ctx context.Context,
+	req *auxproxyservice.AcceptPlayerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
+	r := &apis.UpdateClientSessionRequestForAuxProxy{
+		State: client_session.StateConnected,
+	}
+
+	_, err := clients.GWClient.UpdateClientSessionState(req.PlayerSessionId, r)
+	if err != nil {
+		log.SugarLogger.Errorf("[sdk server] failed to update client session to gateway for %v", err)
+		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed ti update client session to gateway")
+	}
+	log.SugarLogger.Infof("[sdk server] success update client "+
+		"session id %s with req %v to gateway", req.PlayerSessionId, r)
+	return &auxproxyservice.AuxProxyResponse{}, nil
+}
+
+//玩家移除  改变状态，server session的client session连接数减1
+func (g *GrpcServer) RemovePlayerSession(ctx context.Context,
+	req *auxproxyservice.RemovePlayerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
+	//complete client session to gateway
+	r := &apis.UpdateClientSessionRequestForAuxProxy{
+		State: client_session.StateCompleted,
+	}
+
+	_, err := clients.GWClient.UpdateClientSessionState(req.PlayerSessionId, r)
+	if err != nil {
+		log.SugarLogger.Errorf("[sdk server] failed to update client session to gateway for %v", err)
+		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to update client session to gateway")
+	}
+	log.SugarLogger.Infof("[sdk server] success update client session "+
+		"id %s with req %v to gateway", req.PlayerSessionId, r)
+	return &auxproxyservice.AuxProxyResponse{}, nil
+}
+
+//更改玩家接入策略
+func (g *GrpcServer) UpdatePlayerSessionCreationPolicy(ctx context.Context,
+	req *auxproxyservice.UpdatePlayerSessionCreationPolicyRequest) (*auxproxyservice.AuxProxyResponse, error) {
+
+	serverSessionID := req.GetGameServerSessionId()
+	newClientSessionCreationPolicyRequest := req.GetNewPlayerSessionCreationPolicy()
+
+	ss, err := clients.GWClient.GetServerSessionByID(serverSessionID)
+	if err != nil {
+		log.SugarLogger.Errorf("[sdk server] failed to get server session from gateway for %v", err)
+	}
+	r := &apis.UpdateServerSessionRequest{
+		Name:                        ss.ServerSession.Name,
+		ClientSessionCreationPolicy: newClientSessionCreationPolicyRequest,
+		MaxClientSessionNum:         ss.ServerSession.MaxClientSessionNum,
+		ProtectionPolicy:            ss.ServerSession.ProtectionPolicy,
+		State:                       ss.ServerSession.State,
+	}
+	_, err = clients.GWClient.UpdateClientSessionCreatePolicy(serverSessionID, r)
+	if err != nil {
+		log.SugarLogger.Errorf("[sdk server] failed to update player SessionCreation policy for %v", err)
+		return nil, err
+	}
+	log.SugarLogger.Infof("[sdk server] success update player session creation policy")
+	return &auxproxyservice.AuxProxyResponse{}, nil
+}
+
+//获取某个玩家信息 从进程中获取玩家信息
+func (g *GrpcServer) DescribePlayerSessions(ctx context.Context,
+	req *auxproxyservice.DescribePlayerSessionsRequest) (*auxproxyservice.DescribePlayerSessionsResponse, error) {
+	log.SugarLogger.Infof("[sdk server] grpc server receive DescribePlayerSession")
+
+	ans := &auxproxyservice.DescribePlayerSessionsResponse{}
+	var css []*auxproxyservice.PlayerSession
+
+	serverSessionID := req.GetGameServerSessionId()
+
+	playerID := req.GetPlayerId()
+	playerSessionID := req.GetPlayerSessionId()
+	playerSessionStatusFilter := req.PlayerSessionStatusFilter
+	limitNum := req.GetLimit()
+
+	nextTokenStr := req.GetNextToken()
+	nextToken, err := strconv.Atoi(nextTokenStr)
+	if err != nil {
+		log.SugarLogger.Errorf("[sdk server] incorrect format of nextToken for %v", err)
+		return nil, err
+	}
+
+	clientSessionType, err := clients.GWClient.ListClientSessions(serverSessionID, "CREATED_AT%3Adesc", nextToken, int(limitNum))
+	if err != nil {
+		log.SugarLogger.Infof("[sdk server] can not find client sessions ")
+	}
+	for _, cs := range clientSessionType.ClientSessions {
+		play := auxproxyservice.PlayerSession{}
+		play.PlayerId = cs.ClientID
+		play.PlayerSessionId = cs.ID
+		play.FleetId = cs.FleetID
+		play.IpAddress = cs.PublicIP
+		play.Port = int32(cs.ClientPort)
+		play.PlayerData = cs.ClientData
+		play.Status = cs.State
+		play.GameServerSessionId = cs.ServerSessionID
+		css = append(css, &play)
+	}
+
+	//基于playerSessionID进行筛选
+	if playerSessionID != "" {
+		var cssPlayerSessionID []*auxproxyservice.PlayerSession
+		for _, playerSessionMember := range css {
+			if playerSessionMember.PlayerSessionId == playerSessionID {
+				cssPlayerSessionID = append(cssPlayerSessionID, playerSessionMember)
+			}
+		}
+		css = cssPlayerSessionID
+	}
+
+	//基于playerID进行筛选
+
+	if playerID != "" {
+		var cssPlayerID []*auxproxyservice.PlayerSession
+		for _, playerSessionMember := range css {
+			if playerSessionMember.PlayerId == playerID {
+				cssPlayerID = append(cssPlayerID, playerSessionMember)
+			}
+		}
+		css = cssPlayerID
+	}
+
+	//基于playerSessionStatusFilter进行筛选
+	if playerSessionStatusFilter != "" {
+		var cssPlayerSessionStatusFilter []*auxproxyservice.PlayerSession
+		for _, playerSessionMember := range css {
+			if playerSessionMember.Status == playerSessionStatusFilter {
+				cssPlayerSessionStatusFilter = append(cssPlayerSessionStatusFilter, playerSessionMember)
+			}
+		}
+		css = cssPlayerSessionStatusFilter
+	}
+
+	ans.PlayerSessions = css
+	ans.NextToken = req.NextToken
+
+	return ans, nil
 }
