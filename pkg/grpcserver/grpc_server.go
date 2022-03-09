@@ -66,29 +66,42 @@ func (g *GrpcServer) ProcessReady(ctx context.Context, req *auxproxyservice.Proc
 
 	pid := int(req.Pid)
 
-	// 1. register app process to gateway
-	r := &apis.RegisterAppProcessRequest{
-		PID:                                   pid,
-		InstanceID:                            configmanager.ConfMgr.Config.InstanceID,
-		FleetID:                               configmanager.ConfMgr.Config.FleetID,
-		PublicIP:                              configmanager.ConfMgr.Config.PublicIP,
-		PrivateIP:                             configmanager.ConfMgr.Config.PrivateIP,
-		AuxProxyPort:                          configmanager.ConfMgr.AuxProxyPort,
-		ClientPort:                            int(req.ClientPort),
-		GrpcPort:                              int(req.GrpcPort),
-		LogPath:                               req.LogPathsToUpload,
+	// 1. register and update app process to gateway
+	registerReq := &apis.RegisterAppProcessRequest{
+		PID:          pid,
+		InstanceID:   configmanager.ConfMgr.Config.InstanceID,
+		FleetID:      configmanager.ConfMgr.Config.FleetID,
+		PublicIP:     configmanager.ConfMgr.Config.PublicIP,
+		PrivateIP:    configmanager.ConfMgr.Config.PrivateIP,
+		AuxProxyPort: configmanager.ConfMgr.AuxProxyPort,
+
 		MaxServerSessionNum:                   1,
 		NewServerSessionProtectionPolicy:      "",
 		ServerSessionActivationTimeoutSeconds: configmanager.ConfMgr.Config.RuntimeConfig.ServerSessionActivationTimeoutSeconds,
 	}
 
-	res, err := clients.GWClient.RegisterProcess(r)
+	res, err := clients.GWClient.RegisterProcess(registerReq)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to create process to gateway for %v", err)
 		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to add process to gateway")
 	}
 
 	log.SugarLogger.Infof("[sdk server] succeed to register an app process to app gateway")
+
+	updateReq := &apis.UpdateAppProcessRequest{
+		ClientPort: int(req.ClientPort),
+		GrpcPort:   int(req.GrpcPort),
+		LogPath:    req.LogPathsToUpload,
+		State:      app_process.StateActive,
+	}
+
+	_, err = clients.GWClient.UpdateProcess(res.AppProcess.ID, updateReq)
+	if err != nil {
+		log.SugarLogger.Errorf("[sdk server] failed to update process to gateway for %v", err)
+		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to update process to gateway")
+	}
+
+	log.SugarLogger.Infof("[sdk server] succeed to update an app process to app gateway")
 
 	// 2. create process info in health checker
 	err = healthchecker.HChecker.CreateProcess(pid, &healthchecker.Process{

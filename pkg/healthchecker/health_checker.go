@@ -153,15 +153,15 @@ func (h *HealthChecker) Work() {
 					p.Status = app_process.StateActive
 				}
 
-				r := &apis.UpdateAppProcessRequest{
+				r := &apis.UpdateAppProcessStateRequest{
 					State: p.Status,
 				}
-				_, err = clients.GWClient.UpdateProcess(p.Id, r)
+				_, err = clients.GWClient.UpdateProcessState(p.Id, r)
 				if err != nil {
-					log.SugarLogger.Errorf("[health checker] failed to update process for %v", err)
+					log.SugarLogger.Errorf("[health checker] failed to update process state for %v", err)
 				}
 
-				log.SugarLogger.Infof("[health checker] suceed to update process %v", p)
+				log.SugarLogger.Infof("[health checker] suceed to update process state %v", p)
 				return true
 			})
 		}

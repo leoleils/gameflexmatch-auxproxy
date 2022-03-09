@@ -93,6 +93,35 @@ func (g *GatewayClient) UpdateProcess(id string, r *apis.UpdateAppProcessRequest
 	return &res, nil
 }
 
+func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessStateRequest) (*apis.UpdateAppProcessStateResponse, error) {
+	data, err := json.Marshal(r)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to marshal update app process request for %v", err)
+		return nil, err
+	}
+
+	req, err := clients.NewRequest("PUT", fmt.Sprintf("http://%s%s/%s", g.GatewayAddr, ProcessV1Path, id), map[string][]string{}, bytes.NewReader(data))
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to create update app process request for %v", err)
+		return nil, err
+	}
+
+	code, buf, _, err := clients.DoRequest(g.Cli, req)
+	if err != nil || code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do update app process request, status code %d error %v", code, err)
+		return nil, err
+	}
+
+	var res apis.UpdateAppProcessStateResponse
+	err = json.Unmarshal(buf, &res)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to unmarshal update app process response for %v", err)
+		return nil, err
+	}
+
+	return &res, nil
+}
+
 func (g *GatewayClient) DeleteProcess(id string) error {
 	req, err := clients.NewRequest("DELETE", fmt.Sprintf("http://%s%s/%s", g.GatewayAddr, ProcessV1Path, id), map[string][]string{}, nil)
 	if err != nil {
