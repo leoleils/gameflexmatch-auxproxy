@@ -61,5 +61,6 @@ done
 
 echo "fetch user data $user_data, and parse json to get gateway_addr $gateway_addr, start auxproxy"
 
-/etc/auxproxy/auxproxy -auxproxy-address 0.0.0.0:10000 -grpc-address localhost:10001 -gateway-address $gateway_addr
+#/etc/auxproxy/auxproxy -auxproxy-address 0.0.0.0:10000 -grpc-address localhost:10001 -gateway-address $gateway_addr
+/etc/auxproxy/auxproxy -auxproxy-address 0.0.0.0:10000 -grpc-address localhost:10001
 

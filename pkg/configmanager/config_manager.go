@@ -1,6 +1,7 @@
 package configmanager
 
 import (
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
 	"encoding/json"
 	"fmt"
@@ -18,27 +19,13 @@ const (
 	privateIPType = "private"
 )
 
-type ShowRuntimeConfigurationResponse struct {
-	RuntimeConfiguration RuntimeConfiguration `json:"runtime_configuration"`
-}
-
-type RuntimeConfiguration struct {
-	ServerSessionActivationTimeoutSeconds int                    `json:"server_session_activation_timeout_seconds"`
-	ProcessConfigurations                 []ProcessConfiguration `json:"process_configurations"`
-}
-
-type ProcessConfiguration struct {
-	LaunchPath           string `json:"launch_path"`
-	Parameters           string `json:"parameters"`
-	ConcurrentExecutions int    `json:"concurrent_executions"`
-}
-
 type Config struct {
-	FleetID       string
-	InstanceID    string
-	PublicIP      string
-	PrivateIP     string
-	RuntimeConfig RuntimeConfiguration
+	FleetID        string
+	ScalingGroupID string
+	InstanceID     string
+	PublicIP       string
+	PrivateIP      string
+	InstanceConfig apis.InstanceConfiguration
 }
 
 type ConfigManager struct {
@@ -56,11 +43,7 @@ type ConfigManager struct {
 
 var ConfMgr *ConfigManager
 
-func InitConfigManager(gatewayAddr string, auxProxyPortStr string, interval time.Duration) error {
-	if gatewayAddr == "" {
-		return fmt.Errorf("empty gateway address")
-	}
-
+func InitConfigManager(auxProxyPortStr string, interval time.Duration) error {
 	var retErr error
 
 	once := sync.Once{}
@@ -68,9 +51,9 @@ func InitConfigManager(gatewayAddr string, auxProxyPortStr string, interval time
 		client := clients.NewHttpsClientWithoutCerts()
 
 		// get fleet id
-		fleetID, err := getFleetID()
+		fleetID, gwAddr, sgID, err := getFleetIDAndGWAddrAndScalingGroupID()
 		if err != nil {
-			retErr = fmt.Errorf("[config manager] failed to get fleet id for %v", err)
+			retErr = fmt.Errorf("[config manager] failed to get fleet id, gateway address, scaling group id for %v", err)
 			return
 		}
 
@@ -104,16 +87,17 @@ func InitConfigManager(gatewayAddr string, auxProxyPortStr string, interval time
 		ConfMgr = &ConfigManager{
 			HttpClient:                    client,
 			Interval:                      interval,
-			GatewayAddr:                   gatewayAddr,
+			GatewayAddr:                   gwAddr,
 			AuxProxyPort:                  auxProxyPort,
-			RuntimeConfigurationQueryPath: fmt.Sprintf("http://%s/v1/runtime-configuration/%s", gatewayAddr, fleetID),
+			RuntimeConfigurationQueryPath: fmt.Sprintf("http://%s/v1/instance-scaling-group/%s/instance-configuration", gwAddr, sgID),
 			ConfigGetFlag:                 false,
 			Config: Config{
-				FleetID:       fleetID,
-				InstanceID:    instanceID,
-				PublicIP:      publicIP,
-				PrivateIP:     privateIP,
-				RuntimeConfig: RuntimeConfiguration{},
+				FleetID:        fleetID,
+				ScalingGroupID: sgID,
+				InstanceID:     instanceID,
+				PublicIP:       publicIP,
+				PrivateIP:      privateIP,
+				InstanceConfig: apis.InstanceConfiguration{},
 			},
 			StopChan: make(chan int),
 		}
@@ -154,47 +138,49 @@ func (c *ConfigManager) Work() {
 				continue
 			}
 
-			var rtcResp ShowRuntimeConfigurationResponse
+			var rtcResp apis.ShowInstanceConfigurationResponse
 			err = json.Unmarshal(buf, &rtcResp)
 			if err != nil {
 				log.SugarLogger.Errorf("[config manager] failed to unmarshal runtime config for %v", err)
 				continue
 			}
 
-			c.Config.RuntimeConfig = rtcResp.RuntimeConfiguration
+			c.Config.InstanceConfig = rtcResp.InstanceConfiguration
 
 			c.ConfigGetFlag = true
 
 			log.SugarLogger.Infof("[config manager] has config %v", c)
 
-			addToBeStartedProcessesToProcessManager(c.Config.RuntimeConfig.ProcessConfigurations)
+			addToBeStartedProcessesToProcessManager(c.Config.InstanceConfig.RuntimeConfiguration.ProcessConfiguration)
 		}
 	}()
 }
 
-func getFleetID() (string, error) {
+func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 	cli := clients.NewHttpsClientWithoutCerts()
 
 	req, err := clients.NewRequest("GET", "http://169.254.169.254/openstack/latest/user_data", map[string][]string{}, nil)
 	if err != nil {
-		return "", err
+		return "", "", "", err
 	}
 
 	code, buf, _, err := clients.DoRequest(cli, req)
 	if err != nil || code != http.StatusOK {
-		return "", fmt.Errorf("code %d or err %v", code, err)
+		return "", "", "", fmt.Errorf("code %d or err %v", code, err)
 	}
 
 	var fleetIDStruct struct {
-		FleetID string `json:"fleet_id"`
+		FleetID        string `json:"fleet_id"`
+		GatewayAddress string `json:"gateway_address"`
+		ScalingGroupID string `json:"scaling_group_id"`
 	}
 
 	err = json.Unmarshal(buf, &fleetIDStruct)
 	if err != nil {
-		return "", err
+		return "", "", "", err
 	}
 
-	return fleetIDStruct.FleetID, nil
+	return fleetIDStruct.FleetID, fleetIDStruct.GatewayAddress, fleetIDStruct.ScalingGroupID, nil
 }
 
 func getInstanceID() (string, error) {
@@ -249,7 +235,7 @@ func getPublicIPOrPrivateIP(ipType string) (string, error) {
 	return string(buf), nil
 }
 
-func addToBeStartedProcessesToProcessManager(pcs []ProcessConfiguration) {
+func addToBeStartedProcessesToProcessManager(pcs []apis.ProcessConfiguration) {
 	var toBeStartedProcesses []processmanager.Process
 
 	log.SugarLogger.Infof("[config manager] check existed processes")

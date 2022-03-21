@@ -19,7 +19,6 @@ import (
 
 type Options struct {
 	auxProxyAddr string
-	gatewayAddr  string
 	grpcAddr     string
 }
 
@@ -27,7 +26,6 @@ var opts Options
 
 func init() {
 	flag.StringVar(&opts.auxProxyAddr, "auxproxy-address", "0.0.0.0:10000", "auxproxy address")
-	flag.StringVar(&opts.gatewayAddr, "gateway-address", "0.0.0.0:9999", "application gateway address")
 	flag.StringVar(&opts.grpcAddr, "grpc-address", "localhost:10001", "grpc address, this should listen at localhost, or we can not get right peer ip")
 }
 
@@ -43,14 +41,14 @@ func main() {
 		log.SugarLogger.Errorf("[main] invalid auxproxy addr %s", opts.auxProxyAddr)
 		return
 	}
-	err = configmanager.InitConfigManager(opts.gatewayAddr, p, 60*time.Second)
+	err = configmanager.InitConfigManager(p, 60*time.Second)
 	if err != nil {
 		log.SugarLogger.Errorf("[main] failed to init config manager for %v", err)
 		return
 	}
 
 	// 3. init gateway client
-	clients.InitGatewayClient(opts.gatewayAddr)
+	clients.InitGatewayClient(configmanager.ConfMgr.GatewayAddr)
 
 	// 4. let config manager to get runtime config
 	configmanager.ConfMgr.Work()

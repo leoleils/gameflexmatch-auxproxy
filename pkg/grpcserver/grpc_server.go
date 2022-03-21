@@ -68,16 +68,18 @@ func (g *GrpcServer) ProcessReady(ctx context.Context, req *auxproxyservice.Proc
 
 	// 1. register and update app process to gateway
 	registerReq := &apis.RegisterAppProcessRequest{
-		PID:          pid,
-		InstanceID:   configmanager.ConfMgr.Config.InstanceID,
-		FleetID:      configmanager.ConfMgr.Config.FleetID,
-		PublicIP:     configmanager.ConfMgr.Config.PublicIP,
-		PrivateIP:    configmanager.ConfMgr.Config.PrivateIP,
-		AuxProxyPort: configmanager.ConfMgr.AuxProxyPort,
+		PID:            pid,
+		InstanceID:     configmanager.ConfMgr.Config.InstanceID,
+		ScalingGroupID: configmanager.ConfMgr.Config.ScalingGroupID,
+		FleetID:        configmanager.ConfMgr.Config.FleetID,
+		PublicIP:       configmanager.ConfMgr.Config.PublicIP,
+		PrivateIP:      configmanager.ConfMgr.Config.PrivateIP,
+		AuxProxyPort:   configmanager.ConfMgr.AuxProxyPort,
 
-		MaxServerSessionNum:                   1,
-		NewServerSessionProtectionPolicy:      "",
-		ServerSessionActivationTimeoutSeconds: configmanager.ConfMgr.Config.RuntimeConfig.ServerSessionActivationTimeoutSeconds,
+		MaxServerSessionNum:                     configmanager.ConfMgr.Config.InstanceConfig.RuntimeConfiguration.MaxConcurrentServerSessionsPerProcess,
+		NewServerSessionProtectionPolicy:        configmanager.ConfMgr.Config.InstanceConfig.ServerSessionProtectionPolicy,
+		ServerSessionProtectionTimeLimitMinutes: configmanager.ConfMgr.Config.InstanceConfig.ServerSessionProtectionTimeLimitMinutes,
+		ServerSessionActivationTimeoutSeconds:   configmanager.ConfMgr.Config.InstanceConfig.RuntimeConfiguration.ServerSessionActivationTimeoutSeconds,
 	}
 
 	res, err := clients.GWClient.RegisterProcess(registerReq)
