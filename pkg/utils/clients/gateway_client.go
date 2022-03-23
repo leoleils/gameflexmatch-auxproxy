@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	ProcessV1Path = "/v1/app-processes"
+	ProcessV1Path      = "/v1/app-processes"
+	ProcessStateV1Path = "state"
 )
 
 type GatewayClient struct {
@@ -99,7 +100,7 @@ func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessSt
 		return nil, err
 	}
 
-	req, err := clients.NewRequest("PUT", fmt.Sprintf("http://%s%s/%s", g.GatewayAddr, ProcessV1Path, id), map[string][]string{}, bytes.NewReader(data))
+	req, err := clients.NewRequest("PUT", fmt.Sprintf("http://%s%s/%s/%s", g.GatewayAddr, ProcessV1Path, id, ProcessStateV1Path), map[string][]string{}, bytes.NewReader(data))
 	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] failed to create update app process request for %v", err)
 		return nil, err

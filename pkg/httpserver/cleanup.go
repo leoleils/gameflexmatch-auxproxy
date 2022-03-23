@@ -45,9 +45,9 @@ func StartCleanUp(ctx *context.Context) {
 		// update all processes state to terminating
 		pros := healthchecker.HChecker.ListProcesses()
 		for _, pro := range pros {
-			r := &apis.UpdateAppProcessRequest{State: app_process.StateTerminating}
+			r := &apis.UpdateAppProcessStateRequest{State: app_process.StateTerminating}
 
-			_, err := clients.GWClient.UpdateProcess(pro.Id, r)
+			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 			if err != nil {
 				log.SugarLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.PID, err)
 			} else {

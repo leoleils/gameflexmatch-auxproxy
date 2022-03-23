@@ -135,8 +135,8 @@ func (h *HealthChecker) Work() {
 				if err != nil {
 					log.SugarLogger.Errorf("failed to invoke a health check to process %v for %v", p, err)
 					if !processmanager.ProcessMgr.IsProcessExisted(p.PID) {
-						r := &apis.UpdateAppProcessRequest{State: app_process.StateTerminated}
-						_, err := clients.GWClient.UpdateProcess(p.Id, r)
+						r := &apis.UpdateAppProcessStateRequest{State: app_process.StateTerminated}
+						_, err := clients.GWClient.UpdateProcessState(p.Id, r)
 						if err != nil {
 							log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway for %v", p, err)
 							return true
