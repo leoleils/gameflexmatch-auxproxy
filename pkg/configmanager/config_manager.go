@@ -43,7 +43,7 @@ type ConfigManager struct {
 
 var ConfMgr *ConfigManager
 
-func InitConfigManager(auxProxyPortStr string, interval time.Duration) error {
+func InitConfigManager(gatewayAddr, auxProxyPortStr string, interval time.Duration) error {
 	var retErr error
 
 	once := sync.Once{}
@@ -55,6 +55,9 @@ func InitConfigManager(auxProxyPortStr string, interval time.Duration) error {
 		if err != nil {
 			retErr = fmt.Errorf("[config manager] failed to get fleet id, gateway address, scaling group id for %v", err)
 			return
+		}
+		if gatewayAddr != "" {
+			gwAddr = gatewayAddr
 		}
 
 		// get instance id
