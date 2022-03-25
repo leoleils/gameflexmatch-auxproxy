@@ -4,6 +4,7 @@ import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
 	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/app-process"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clean"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"context"
 	"fmt"
@@ -23,6 +24,7 @@ type Process struct {
 	ClientPort int
 	GrpcPort   int
 	Status     string
+	LogPath    []string
 	Client     processservice.GameServerGrpcSdkServiceClient
 }
 
@@ -79,7 +81,7 @@ func (h *HealthChecker) ListProcesses() []*Process {
 }
 
 func (h *HealthChecker) CreateProcess(pid int, process *Process) error {
-	conn, err := grpc.Dial(fmt.Sprintf("%s:%d", process.IP, process.GrpcPort), grpc.WithInsecure())
+	conn, err := grpc.Dial(fmt.Sprintf("%s:%d", "localhost", process.GrpcPort), grpc.WithInsecure())
 	if err != nil {
 		return fmt.Errorf("failed to create process client for %v", err)
 	}
@@ -139,6 +141,11 @@ func (h *HealthChecker) Work() {
 						_, err := clients.GWClient.UpdateProcessState(p.Id, r)
 						if err != nil {
 							log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway for %v", p, err)
+							return true
+						}
+						err = clean.DeleteLogFiles(p.LogPath)
+						if err != nil {
+							log.SugarLogger.Errorf("[health checker] failed to clean process %v logs for %v", p, err)
 							return true
 						}
 						h.processes.Delete(p.PID)

@@ -113,6 +113,7 @@ func (g *GrpcServer) ProcessReady(ctx context.Context, req *auxproxyservice.Proc
 		ClientPort: int(req.ClientPort),
 		GrpcPort:   int(req.GrpcPort),
 		Status:     "",
+		LogPath:    req.LogPathsToUpload,
 	})
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to create process to health checker for %v", err)
