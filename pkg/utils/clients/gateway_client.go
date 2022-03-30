@@ -78,7 +78,7 @@ func (g *GatewayClient) UpdateProcess(id string, r *apis.UpdateAppProcessRequest
 	}
 
 	code, buf, _, err := clients.DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
+	if err != nil || code != http.StatusNoContent {
 		log.SugarLogger.Errorf("[gateway client] failed to do update app process request, status code %d error %v", code, err)
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessSt
 	}
 
 	code, buf, _, err := clients.DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
+	if err != nil || code != http.StatusNoContent {
 		log.SugarLogger.Errorf("[gateway client] failed to do update app process request, status code %d error %v", code, err)
 		return nil, err
 	}
@@ -213,7 +213,7 @@ func (g *GatewayClient) GetServerSessionByID(id string) (*apis.UpdateServerSessi
 	return &res, nil
 
 }
-func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServerSessionRequestForAuxProxy) (*apis.UpdateServerSessionResponse, error) {
+func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServerSessionStateRequest) (*apis.UpdateServerSessionResponse, error) {
 	data, err := json.Marshal(r)
 	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] failed to marshal update server session request for %v", err)
@@ -229,7 +229,7 @@ func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServer
 	}
 
 	code, buf, _, err := clients.DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
+	if err != nil || code != http.StatusNoContent {
 		log.SugarLogger.Errorf("[gateway client] failed to do update server session request, status code %d error %v", code, err)
 		return nil, err
 	}

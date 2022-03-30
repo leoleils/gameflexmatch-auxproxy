@@ -94,18 +94,12 @@ func StartServerSession(ctx *context.Context) {
 
 }
 
-func cover2GameProperties(ssProperties string) []*processservice.GameProperty {
-	if ssProperties == "" {
-		return nil
-	}
-	var kvs []apis.KV
-	err := json.Unmarshal([]byte(ssProperties), &kvs)
-	if err != nil {
-		log.SugarLogger.Errorf("[http server] cover to gameProperties failed, %v", err)
+func cover2GameProperties(ssProperties []apis.KV) []*processservice.GameProperty {
+	if len(ssProperties) == 0 {
 		return nil
 	}
 	rsl := make([]*processservice.GameProperty, 0)
-	for _, kv := range kvs {
+	for _, kv := range ssProperties {
 		rsl = append(rsl, &processservice.GameProperty{
 			Key:   kv.Key,
 			Value: kv.Value,
