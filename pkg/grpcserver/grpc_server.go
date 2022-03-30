@@ -167,7 +167,7 @@ func (g *GrpcServer) ActivateGameServerSession(ctx context.Context,
 
 	log.SugarLogger.Infof("[sdk server] grpc sever receive ActivateGameServerSession")
 	// active server session to gateway
-	r := &apis.UpdateServerSessionRequestForAuxProxy{
+	r := &apis.UpdateServerSessionStateRequest{
 		State:       server_session.StateActive,
 		StateReason: "process server session ready",
 	}
@@ -184,7 +184,7 @@ func (g *GrpcServer) TerminateGameServerSession(ctx context.Context,
 	req *auxproxyservice.TerminateGameServerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
 
 	// termintate server session to gateway
-	r := &apis.UpdateServerSessionRequestForAuxProxy{
+	r := &apis.UpdateServerSessionStateRequest{
 		State:       server_session.StateTerminated,
 		StateReason: "process terminate the server session",
 	}
@@ -248,8 +248,6 @@ func (g *GrpcServer) UpdatePlayerSessionCreationPolicy(ctx context.Context,
 		Name:                        ss.ServerSession.Name,
 		ClientSessionCreationPolicy: newClientSessionCreationPolicyRequest,
 		MaxClientSessionNum:         ss.ServerSession.MaxClientSessionNum,
-		ProtectionPolicy:            ss.ServerSession.ProtectionPolicy,
-		State:                       ss.ServerSession.State,
 	}
 	_, err = clients.GWClient.UpdateClientSessionCreatePolicy(serverSessionID, r)
 	if err != nil {
