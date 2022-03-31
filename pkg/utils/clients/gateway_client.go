@@ -77,20 +77,13 @@ func (g *GatewayClient) UpdateProcess(id string, r *apis.UpdateAppProcessRequest
 		return nil, err
 	}
 
-	code, buf, _, err := clients.DoRequest(g.Cli, req)
+	code, _, _, err := clients.DoRequest(g.Cli, req)
 	if err != nil || code != http.StatusNoContent {
 		log.SugarLogger.Errorf("[gateway client] failed to do update app process request, status code %d error %v", code, err)
 		return nil, err
 	}
 
-	var res apis.UpdateAppProcessResponse
-	err = json.Unmarshal(buf, &res)
-	if err != nil {
-		log.SugarLogger.Errorf("[gateway client] failed to unmarshal update app process response for %v", err)
-		return nil, err
-	}
-
-	return &res, nil
+	return nil, nil
 }
 
 func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessStateRequest) (*apis.UpdateAppProcessStateResponse, error) {
@@ -106,20 +99,13 @@ func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessSt
 		return nil, err
 	}
 
-	code, buf, _, err := clients.DoRequest(g.Cli, req)
+	code, _, _, err := clients.DoRequest(g.Cli, req)
 	if err != nil || code != http.StatusNoContent {
 		log.SugarLogger.Errorf("[gateway client] failed to do update app process request, status code %d error %v", code, err)
 		return nil, err
 	}
 
-	var res apis.UpdateAppProcessStateResponse
-	err = json.Unmarshal(buf, &res)
-	if err != nil {
-		log.SugarLogger.Errorf("[gateway client] failed to unmarshal update app process response for %v", err)
-		return nil, err
-	}
-
-	return &res, nil
+	return nil, nil
 }
 
 func (g *GatewayClient) DeleteProcess(id string) error {
@@ -160,6 +146,7 @@ func (g *GatewayClient) ListProcesses(instanceID string) (*apis.ListAppProcesses
 
 	return &res, nil
 }
+
 func (g *GatewayClient) UpdateClientSessionCreatePolicy(id string, r *apis.UpdateServerSessionRequest) (
 	*apis.UpdateServerSessionResponse, error) {
 	data, err := json.Marshal(r)
@@ -175,20 +162,13 @@ func (g *GatewayClient) UpdateClientSessionCreatePolicy(id string, r *apis.Updat
 		log.SugarLogger.Errorf("[gateway client] failed to create server session request for %v", err)
 		return nil, err
 	}
-	code, buf, _, err := clients.DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
+	code, _, _, err := clients.DoRequest(g.Cli, req)
+	if err != nil || code != http.StatusNoContent {
 		log.SugarLogger.Errorf("[gateway client] failed to do update server session request, status code %d error %v", code, err)
 		return nil, err
 	}
 
-	var res apis.UpdateServerSessionResponse
-	err = json.Unmarshal(buf, &res)
-	if err != nil {
-		log.SugarLogger.Errorf("[gateway client] failed to unmarshal update server session response for %v", err)
-		return nil, err
-	}
-
-	return &res, nil
+	return nil, nil
 }
 
 //获取ss
@@ -213,6 +193,7 @@ func (g *GatewayClient) GetServerSessionByID(id string) (*apis.UpdateServerSessi
 	return &res, nil
 
 }
+
 func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServerSessionStateRequest) (*apis.UpdateServerSessionResponse, error) {
 	data, err := json.Marshal(r)
 	if err != nil {
@@ -228,20 +209,13 @@ func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServer
 		return nil, err
 	}
 
-	code, buf, _, err := clients.DoRequest(g.Cli, req)
+	code, _, _, err := clients.DoRequest(g.Cli, req)
 	if err != nil || code != http.StatusNoContent {
 		log.SugarLogger.Errorf("[gateway client] failed to do update server session request, status code %d error %v", code, err)
 		return nil, err
 	}
 
-	var res apis.UpdateServerSessionResponse
-	err = json.Unmarshal(buf, &res)
-	if err != nil {
-		log.SugarLogger.Errorf("[gateway client] failed to unmarshal update server session response for %v", err)
-		return nil, err
-	}
-
-	return &res, nil
+	return nil, nil
 }
 
 func (g *GatewayClient) ListClientSessions(serverSessionID, sort string, offset, limit int) (*apis.ListClientSessionResponse, error) {
@@ -282,18 +256,12 @@ func (g *GatewayClient) UpdateClientSessionState(id string,
 		return nil, err
 	}
 
-	code, buf, _, err := clients.DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
+	code, _, _, err := clients.DoRequest(g.Cli, req)
+	if err != nil || (code != http.StatusOK && code != http.StatusNoContent) {
 		log.SugarLogger.Errorf("[gateway clieny] failed to do update client session request, "+
 			"status coe %d error %v", code, err)
 		return nil, err
 	}
 
-	var res apis.UpdateClientSessionResponse
-	err = json.Unmarshal(buf, &res)
-	if err != nil {
-		log.SugarLogger.Errorf("[gate client] failed to unmarshal update client session response for %v", err)
-		return nil, err
-	}
-	return &res, nil
+	return nil, nil
 }
