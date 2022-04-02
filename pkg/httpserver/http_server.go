@@ -106,5 +106,5 @@ func cover2GameProperties(ssProperties []apis.KV) []*processservice.GameProperty
 		})
 	}
 	return rsl
-
 }
+

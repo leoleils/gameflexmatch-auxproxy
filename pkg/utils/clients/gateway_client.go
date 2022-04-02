@@ -183,6 +183,7 @@ func (g *GatewayClient) GetServerSessionByID(id string) (*apis.UpdateServerSessi
 	code, buf, _, err := clients.DoRequest(g.Cli, req)
 	if err != nil || code != http.StatusOK {
 		log.SugarLogger.Errorf("[gateway client] failed to do get server session for %v", err)
+		return nil, err
 	}
 	var res apis.UpdateServerSessionResponse
 	err = json.Unmarshal(buf, &res)
@@ -264,4 +265,71 @@ func (g *GatewayClient) UpdateClientSessionState(id string,
 	}
 
 	return nil, nil
+}
+
+
+func (g *GatewayClient) ListServerSessions(processID string) (*apis.ListServerSessionResponse, error) {
+	url := fmt.Sprintf("http://%s/v1/server-sessions?process_id=%s&offset=0&limit=50&sort=%s", g.GatewayAddr, processID, "CREATED_AT%3Adesc")
+	req, err := clients.NewRequest("GET", url, map[string][]string{}, nil)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to new list server sessions request with processID %s for err %v", processID, err)
+		return nil, err
+	}
+	code, buf, _, err := clients.DoRequest(g.Cli, req)
+	if err != nil || code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to list server sessions with processID %s for err %v", processID, err)
+		return nil, err
+	}
+
+	var res apis.ListServerSessionResponse
+	err = json.Unmarshal(buf, &res)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to unmarshal ListServerSessionResponse for %v", err)
+		return nil, err
+	}
+	return &res, nil
+
+	return nil, nil
+}
+
+func (g *GatewayClient) FetchServerSessionAllRelativeResources(id string) (*apis.FetchAllResourceForServerSessionResponse, error) {
+	url := fmt.Sprintf("http://%s/v1/server-sessions/%s/resources", g.GatewayAddr, id)
+	req, err := clients.NewRequest("GET", url, map[string][]string{}, nil)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to new request for fetch server session all " +
+			"relative resources requets for %v", err)
+		return nil, err
+	}
+
+	code, buf, _, err := clients.DoRequest(g.Cli, req)
+	if err != nil || code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do fetch all relative resources with " +
+			"server session id %s for %v", id, err)
+		return nil, err
+	}
+	var res apis.FetchAllResourceForServerSessionResponse
+	err = json.Unmarshal(buf, &res)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to unmarshal FetchAllResourceForServerSessionResponse for %v", err)
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (g *GatewayClient) TerminateServerSessionAllRelativeResources(id string) error {
+	url := fmt.Sprintf("http://%s/v1/server-sessions/%s/resources/terminate", g.GatewayAddr, id)
+	req, err := clients.NewRequest("PUT", url, map[string][]string{}, nil)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to new request for terminate server session all " +
+			"relative resources requets for %v", err)
+		return err
+	}
+
+	code, _, _, err := clients.DoRequest(g.Cli, req)
+	if err != nil || code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do termiante all relative resources with " +
+			"server session id %s for %v", id, err)
+		return err
+	}
+	return nil
 }
