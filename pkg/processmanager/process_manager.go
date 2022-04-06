@@ -74,6 +74,8 @@ func (p *ProcessManager) IsProcessExisted(pid int) bool {
 }
 
 func (p *ProcessManager) GetAllProcesses() []*Process {
+	p.ToBeStartedProcessMux.RLock()
+	defer p.ToBeStartedProcessMux.RUnlock()
 	p.ProcessMux.RLock()
 	defer p.ProcessMux.RUnlock()
 
@@ -132,6 +134,7 @@ func (p *ProcessManager) Work() {
 					p.WaitChan <- cmd.Process.Pid
 				}()
 
+				p.ProcessMux.Lock()
 				p.Processes = append(p.Processes, &RunningProcess{
 					Pid: cmd.Process.Pid,
 					Process: Process{
@@ -139,6 +142,7 @@ func (p *ProcessManager) Work() {
 						Parameters: toBeStartedPro.Parameters,
 					},
 				})
+				p.ProcessMux.Unlock()
 
 				log.SugarLogger.Infof("[process manager] start process \"%s %s\"", toBeStartedPro.LaunchPath, toBeStartedPro.Parameters)
 			}
