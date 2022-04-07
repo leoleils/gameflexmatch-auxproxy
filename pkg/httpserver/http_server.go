@@ -63,33 +63,33 @@ func StartServerSession(ctx *context.Context) {
 		ctx.JSONResp(errors.NewSystemError())
 		return
 	}
-	ctx2 := context2.Background()
-	joinable := false
-	if ss.ClientSessionCreationPolicy == server_session.ClientSessionCreationPolicyAcceptAll {
-		joinable = true
-	}
-	gameProperties := cover2GameProperties(ss.SessionProperties)
-	req := &processservice.StartGameServerSessionRequest{
-		GameServerSession: &processservice.GameServerSession{
-			GameServerSessionId:   ss.ID,
-			FleetId:               ss.FleetID,
-			Name:                  ss.Name,
-			MaxPlayers:            int32(ss.MaxClientSessionNum),
-			Joinable:              joinable,
-			GameProperties:        gameProperties,
-			Port:                  int32(ss.ClientPort),
-			IpAddress:             ss.PublicIP,
-			GameServerSessionData: ss.SessionData,
-		},
-	}
-	log.SugarLogger.Infof("[http server] fetch process %d start call on start game server session", process.PID)
-	_, err = process.Client.OnStartGameServerSession(ctx2, req)
-	if err != nil {
-		log.SugarLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)
-		ctx.Output.SetStatus(http.StatusInternalServerError)
-		ctx.JSONResp(errors.NewSystemError())
-		return
-	}
+	go func() {
+		ctx2 := context2.Background()
+		joinable := false
+		if ss.ClientSessionCreationPolicy == server_session.ClientSessionCreationPolicyAcceptAll {
+			joinable = true
+		}
+		gameProperties := cover2GameProperties(ss.SessionProperties)
+		req := &processservice.StartGameServerSessionRequest{
+			GameServerSession: &processservice.GameServerSession{
+				GameServerSessionId:   ss.ID,
+				FleetId:               ss.FleetID,
+				Name:                  ss.Name,
+				MaxPlayers:            int32(ss.MaxClientSessionNum),
+				Joinable:              joinable,
+				GameProperties:        gameProperties,
+				Port:                  int32(ss.ClientPort),
+				IpAddress:             ss.PublicIP,
+				GameServerSessionData: ss.SessionData,
+			},
+		}
+		log.SugarLogger.Infof("[http server] fetch process %d start call on start game server session", process.PID)
+		_, err = process.Client.OnStartGameServerSession(ctx2, req)
+		if err != nil {
+			log.SugarLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)
+		}
+	}()
+
 	ctx.Output.SetStatus(http.StatusOK)
 
 }
