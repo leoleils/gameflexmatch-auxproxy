@@ -117,6 +117,10 @@ func handlerProcess(process *healthchecker.Process, cancelFunc context2.CancelFu
 	var wg sync.WaitGroup
 	wg.Add(len(sss))
 	for _, ss := range sss {
+		if ss.State == server_session.StateError || ss.State == server_session.StateTerminated {
+			wg.Done()
+			continue
+		}
 		// 根据 server session的策略，做调用
 		switch ss.ProtectionPolicy {
 		case server_session.ProtectionPolicyNoProtection:
