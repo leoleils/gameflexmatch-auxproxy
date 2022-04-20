@@ -1,3 +1,5 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+
 package clean
 
 import (
@@ -7,8 +9,9 @@ import (
 	"strings"
 )
 
-var AbsPathPrefix = "/local/game/"
+var AbsPathPrefix = "/local/app/"
 
+// DeleteLogFiles delete log files
 func DeleteLogFiles(logFiles []string) error {
 	for _, logFile := range logFiles {
 		if !ValidLogFile(logFile) {
@@ -23,6 +26,7 @@ func DeleteLogFiles(logFiles []string) error {
 	return nil
 }
 
+// ValidLogFile validate log file
 func ValidLogFile(logFile string) bool {
 	switch path.IsAbs(logFile) {
 	case true:

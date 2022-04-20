@@ -1,3 +1,5 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+
 package clients
 
 import (
@@ -10,12 +12,13 @@ import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/utils/log"
 )
 
+// NewHttpsClientWithoutCerts new http client without certificates
 func NewHttpsClientWithoutCerts() *http.Client {
 	return &http.Client{
 		Transport: &http.Transport{
-			MaxIdleConnsPerHost:   100,
-			TLSHandshakeTimeout:   60 * time.Second,
-			ResponseHeaderTimeout: 60 * time.Second,
+			MaxIdleConnsPerHost:   100,              // max connections per host
+			TLSHandshakeTimeout:   60 * time.Second, // tls handshake timeout
+			ResponseHeaderTimeout: 60 * time.Second, // response header timeout
 			TLSClientConfig:       &tls.Config{InsecureSkipVerify: true},
 		},
 	}
@@ -53,7 +56,7 @@ func DoRequest(client *http.Client, request *http.Request) (code int, buf []byte
 		}
 	}
 
-	if err != nil {
+	if err != nil || resp == nil {
 		return
 	}
 

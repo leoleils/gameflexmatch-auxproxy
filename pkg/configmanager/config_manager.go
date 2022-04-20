@@ -1,3 +1,5 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+
 package configmanager
 
 import (
@@ -35,7 +37,7 @@ type ConfigManager struct {
 	AuxProxyPort                  int
 	RuntimeConfigurationQueryPath string
 
-	ConfigGetFlag bool
+	ConfigGetChan chan bool
 	Config        Config
 
 	StopChan chan int
@@ -43,17 +45,14 @@ type ConfigManager struct {
 
 var ConfMgr *ConfigManager
 
-func InitConfigManager(gatewayAddr, auxProxyPortStr string, interval time.Duration) error {
-	var retErr error
-
+// InitConfigManager init config manager
+func InitConfigManager(gatewayAddr, auxProxyPortStr string, interval time.Duration) (retErr error) {
 	once := sync.Once{}
 	once.Do(func() {
-		client := clients.NewHttpsClientWithoutCerts()
-
 		// get fleet id
 		fleetID, gwAddr, sgID, err := getFleetIDAndGWAddrAndScalingGroupID()
 		if err != nil {
-			retErr = fmt.Errorf("[config manager] failed to get fleet id, gateway address, scaling group id for %v", err)
+			retErr = fmt.Errorf("[config manager] failed to get fleet id, gateway address, sg id for %v", err)
 			return
 		}
 		if gatewayAddr != "" {
@@ -88,12 +87,12 @@ func InitConfigManager(gatewayAddr, auxProxyPortStr string, interval time.Durati
 		}
 
 		ConfMgr = &ConfigManager{
-			HttpClient:                    client,
+			HttpClient:                    clients.NewHttpsClientWithoutCerts(),
 			Interval:                      interval,
 			GatewayAddr:                   gwAddr,
 			AuxProxyPort:                  auxProxyPort,
 			RuntimeConfigurationQueryPath: fmt.Sprintf("http://%s/v1/instance-scaling-group/%s/instance-configuration", gwAddr, sgID),
-			ConfigGetFlag:                 false,
+			ConfigGetChan:                 make(chan bool),
 			Config: Config{
 				FleetID:        fleetID,
 				ScalingGroupID: sgID,
@@ -106,57 +105,65 @@ func InitConfigManager(gatewayAddr, auxProxyPortStr string, interval time.Durati
 		}
 	})
 
-	return retErr
+	return
 }
 
+// Stop stops config work
 func (c *ConfigManager) Stop() {
 	c.StopChan <- 1
 }
 
+// Work let config manager work
 func (c *ConfigManager) Work() {
+	go c.work()
+}
+
+func (c *ConfigManager) work() {
 	ticker := time.NewTicker(c.Interval)
 
 	firstChan := make(chan bool, 1)
 	firstChan <- true
 
-	go func() {
-		for {
-			select {
-			case <-ticker.C:
-			case <-firstChan:
-			case <-c.StopChan:
-				log.SugarLogger.Infof("[config manager] get config stopped")
-				return
-			}
-
-			req, err := clients.NewRequest("GET", c.RuntimeConfigurationQueryPath, map[string][]string{}, nil)
-			if err != nil {
-				log.SugarLogger.Errorf("[config manager] failed to get runtime config for %v", err)
+	for {
+		select {
+		case <-ticker.C:
+		case _, ok := <-firstChan:
+			if !ok {
 				continue
 			}
-
-			code, buf, _, err := clients.DoRequest(c.HttpClient, req)
-			if err != nil || code != http.StatusOK {
-				log.SugarLogger.Errorf("[config manager] failed to get runtime config status code %d error %v", code, err)
-				continue
-			}
-
-			var rtcResp apis.ShowInstanceConfigurationResponse
-			err = json.Unmarshal(buf, &rtcResp)
-			if err != nil {
-				log.SugarLogger.Errorf("[config manager] failed to unmarshal runtime config for %v", err)
-				continue
-			}
-
-			c.Config.InstanceConfig = rtcResp.InstanceConfiguration
-
-			c.ConfigGetFlag = true
-
-			log.SugarLogger.Infof("[config manager] has config %v", c)
-
-			addToBeStartedProcessesToProcessManager(c.Config.InstanceConfig.RuntimeConfiguration.ProcessConfiguration)
+		case <-c.StopChan:
+			log.SugarLogger.Infof("[config manager] get config stopped")
+			return
 		}
-	}()
+
+		req, err := clients.NewRequest("GET", c.RuntimeConfigurationQueryPath, map[string][]string{}, nil)
+		if err != nil {
+			log.SugarLogger.Errorf("[config manager] failed to get runtime config for %v", err)
+			continue
+		}
+
+		code, buf, _, err := clients.DoRequest(c.HttpClient, req)
+		if err != nil || code != http.StatusOK {
+			log.SugarLogger.Errorf("[config manager] failed to get runtime config status code %d error %v",
+				code, err)
+			continue
+		}
+
+		var rtcResp apis.ShowInstanceConfigurationResponse
+		err = json.Unmarshal(buf, &rtcResp)
+		if err != nil {
+			log.SugarLogger.Errorf("[config manager] failed to unmarshal runtime config for %v", err)
+			continue
+		}
+
+		c.Config.InstanceConfig = rtcResp.InstanceConfiguration
+
+		c.ConfigGetChan <- true
+
+		log.SugarLogger.Infof("[config manager] has config %v", c)
+
+		addToBeStartedProcessesToProcessManager(c.Config.InstanceConfig.RuntimeConfiguration.ProcessConfiguration)
+	}
 }
 
 func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
@@ -251,14 +258,7 @@ func addToBeStartedProcessesToProcessManager(pcs []apis.ProcessConfiguration) {
 			findFlag := false
 			findIndex := -1
 
-			for i, existedPro := range newExistedProcesses {
-				log.SugarLogger.Infof("[config manager] compare pc %s %s with existed pc %s %s", pc.LaunchPath, pc.Parameters, existedPro.LaunchPath, existedPro.Parameters)
-				if existedPro.LaunchPath == pc.LaunchPath && existedPro.Parameters == pc.Parameters {
-					findFlag = true
-					findIndex = i
-					break
-				}
-			}
+			findFlag, findIndex = checkExistedProcess(newExistedProcesses, pc.LaunchPath, pc.Parameters)
 
 			if findFlag {
 				newExistedProcesses = append(newExistedProcesses[:findIndex], newExistedProcesses[findIndex+1:]...)
@@ -276,4 +276,15 @@ func addToBeStartedProcessesToProcessManager(pcs []apis.ProcessConfiguration) {
 	for _, toBeStartedPro := range toBeStartedProcesses {
 		processmanager.ProcessMgr.AddToBeStartedProcess(toBeStartedPro.LaunchPath, toBeStartedPro.Parameters)
 	}
+}
+
+func checkExistedProcess(newExistedProcesses []*processmanager.Process, LaunchPath, Parameters string) (bool, int) {
+	for i, existedPro := range newExistedProcesses {
+		log.SugarLogger.Infof("[config manager] compare pc %s %s with existed pc %s %s",
+			LaunchPath, Parameters, existedPro.LaunchPath, existedPro.Parameters)
+		if existedPro.LaunchPath == LaunchPath && existedPro.Parameters == Parameters {
+			return true, i
+		}
+	}
+	return false, -1
 }

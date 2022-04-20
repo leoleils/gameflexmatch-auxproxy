@@ -1,8 +1,10 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+
 package httpserver
 
 import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
-	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/server-session"
+	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/utils/errors"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
@@ -16,12 +18,14 @@ import (
 )
 
 type HttpSever struct {
-	Addr       string
 	httpServer *web.HttpServer
+	Addr       string
 }
 
+// Server http server
 var Server *HttpSever
 
+// InitHttpServer init http server
 func InitHttpServer(addr string) {
 	var once sync.Once
 	once.Do(func() {
@@ -40,12 +44,14 @@ func InitHttpServer(addr string) {
 	})
 }
 
+// Work let http server work
 func (h *HttpSever) Work() {
 	go func() {
 		h.httpServer.Run(h.Addr)
 	}()
 }
 
+// StartServerSession start server session
 func StartServerSession(ctx *context.Context) {
 	var ss apis.ServerSession
 	err := json.Unmarshal(ctx.Input.RequestBody, &ss)
@@ -107,4 +113,3 @@ func cover2GameProperties(ssProperties []apis.KV) []*processservice.GameProperty
 	}
 	return rsl
 }
-

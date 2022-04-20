@@ -1,3 +1,5 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+
 package main
 
 import (
@@ -27,7 +29,8 @@ var opts Options
 
 func init() {
 	flag.StringVar(&opts.auxProxyAddr, "auxproxy-address", "0.0.0.0:60001", "auxproxy address")
-	flag.StringVar(&opts.grpcAddr, "grpc-address", "0.0.0.0:60002", "grpc address, this should listen at localhost, or we can not get right peer ip")
+	flag.StringVar(&opts.grpcAddr, "grpc-address", "0.0.0.0:60002",
+		"grpc address, this should listen at localhost, or we can not get right peer ip")
 	flag.StringVar(&opts.gatewayAddr, "gateway-address", "", "application gateway address")
 }
 
@@ -35,7 +38,7 @@ func main() {
 	flag.Parse()
 
 	// 1. init process manager
-	processmanager.InitProcessManager(60 * time.Second)
+	processmanager.InitProcessManager(60 * time.Second) // default process check interval
 
 	// 2. init config manager
 	_, p, err := net.SplitHostPort(opts.auxProxyAddr)
@@ -44,7 +47,7 @@ func main() {
 		return
 	}
 	log.SugarLogger.Infof("auxproxyaddr %s, port %s", opts.auxProxyAddr, p)
-	err = configmanager.InitConfigManager(opts.gatewayAddr, p, 60*time.Second)
+	err = configmanager.InitConfigManager(opts.gatewayAddr, p, 60*time.Second) // default config fetch interval
 	if err != nil {
 		log.SugarLogger.Errorf("[main] failed to init config manager for %v", err)
 		return
@@ -57,18 +60,18 @@ func main() {
 	configmanager.ConfMgr.Work()
 
 	// wait for config manager to get config
-	for !configmanager.ConfMgr.ConfigGetFlag {
-	}
+	<-configmanager.ConfMgr.ConfigGetChan
 
 	// 5. init and start grpc server
-	grpcserver.InitGrpcServer(configmanager.ConfMgr.Config.FleetID, configmanager.ConfMgr.Config.InstanceID, opts.grpcAddr)
+	grpcserver.InitGrpcServer(configmanager.ConfMgr.Config.FleetID, configmanager.ConfMgr.Config.InstanceID,
+		opts.grpcAddr)
 	grpcserver.GServer.Work()
 
 	httpserver.InitHttpServer(opts.auxProxyAddr)
 	httpserver.Server.Work()
 
 	// 6. init and start health checker
-	healthchecker.InitHealthChecker(30 * time.Second)
+	healthchecker.InitHealthChecker(30 * time.Second) // default health check interval
 	healthchecker.HChecker.Work()
 
 	// 5. let process manager to start process

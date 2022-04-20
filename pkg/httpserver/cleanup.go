@@ -1,10 +1,12 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+
 package httpserver
 
 import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
-	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/app-process"
-	client_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/client-session"
-	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common/server-session"
+	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
+	client_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
+	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
@@ -25,6 +27,7 @@ const (
 
 var state = CleanUpStateReserved
 
+// StartCleanUp start cleanup
 func StartCleanUp(ctx *context.Context) {
 	if state == CleanUpStateCleaning || state == CleanUpStateFinished {
 		ctx.Output.SetStatus(http.StatusAccepted)
@@ -48,7 +51,7 @@ func StartCleanUp(ctx *context.Context) {
 		// update all processes state to terminating
 		pros := healthchecker.HChecker.ListProcesses()
 		for _, pro := range pros {
-			r := &apis.UpdateAppProcessStateRequest{State: app_process.StateTerminating}
+			r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminating}
 
 			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 			if err != nil {
@@ -69,7 +72,6 @@ func StartCleanUp(ctx *context.Context) {
 			}
 		}
 
-
 		// 处理所有的进程
 		log.SugarLogger.Infof("[cleaner] start to handler all processes with len %d", len(pros))
 		var wg sync.WaitGroup
@@ -82,7 +84,7 @@ func StartCleanUp(ctx *context.Context) {
 				select {
 				case <-ctx.Done():
 					// 处理完成所有的server session和client session，设置进程为Terminated（可能已经成功了）
-					r := &apis.UpdateAppProcessStateRequest{State: app_process.StateTerminated}
+					r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
 					_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 					if err != nil {
 						log.SugarLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.PID, err)
@@ -111,13 +113,13 @@ func handlerProcess(process *healthchecker.Process, cancelFunc context2.CancelFu
 	defer cancelFunc()
 
 	// 获取这个pro的全部server session
-	res, _:= clients.GWClient.ListServerSessions(process.Id)
+	res, _ := clients.GWClient.ListServerSessions(process.Id)
 
 	sss := res.ServerSessions
 	var wg sync.WaitGroup
 	wg.Add(len(sss))
 	for _, ss := range sss {
-		if ss.State == server_session.StateError || ss.State == server_session.StateTerminated {
+		if ss.State == server_session.AppProcessStateError || ss.State == server_session.ServerSessionStateTerminated {
 			wg.Done()
 			continue
 		}
@@ -145,27 +147,27 @@ func handlerServerSessionForNoProtection(id string, wg *sync.WaitGroup) {
 
 	err := clients.GWClient.TerminateServerSessionAllRelativeResources(id)
 	if err != nil {
-		log.SugarLogger.Errorf("[cleaner] handler server session for no protection failed %v",  err)
+		log.SugarLogger.Errorf("[cleaner] handler server session for no protection failed %v", err)
 		return
 	}
 	log.SugarLogger.Infof("[cleaner] success to handler server session %s with no protection", id)
 }
 
-func handlerServerSessionForTimeLimitProtection(id string, limitTime int ,wg *sync.WaitGroup) {
+func handlerServerSessionForTimeLimitProtection(id string, limitTime int, wg *sync.WaitGroup) {
 	log.SugarLogger.Infof("[cleaner] start to handler server session %s with time limit protection", id)
 	// 设置定时器
-	t := time.NewTimer(time.Duration(limitTime)*time.Minute)
+	t := time.NewTimer(time.Duration(limitTime) * time.Minute)
 	stopCh := make(chan struct{})
 	go func() {
 		defer wg.Done()
 		select {
 		case <-t.C:
 			// 超时了，直接关闭
-			log.SugarLogger.Infof("[cleaner] handler server session %s for time limit protection is timeout, " +
+			log.SugarLogger.Infof("[cleaner] handler server session %s for time limit protection is timeout, "+
 				"start to termiate directly", id)
 			err := clients.GWClient.TerminateServerSessionAllRelativeResources(id)
 			if err != nil {
-				log.SugarLogger.Errorf("[cleaner] handler server session for timeLimitProtection failed %v",  err)
+				log.SugarLogger.Errorf("[cleaner] handler server session for timeLimitProtection failed %v", err)
 			}
 		case <-stopCh:
 			t.Stop()
@@ -178,17 +180,18 @@ func handlerServerSessionForTimeLimitProtection(id string, limitTime int ,wg *sy
 		<-ticker.C
 		res, err := clients.GWClient.FetchServerSessionAllRelativeResources(id)
 		if err != nil {
-			log.SugarLogger.Errorf("[cleaner] handler server session for timeLimitProtection failed%v",  err)
+			log.SugarLogger.Errorf("[cleaner] handler server session for timeLimitProtection failed%v", err)
 			continue
 		}
 
-		if res.ServerSession.State != server_session.StateError && res.ServerSession.State != server_session.StateTerminated {
+		if res.ServerSession.State != server_session.ServerSessionStateError && res.ServerSession.
+			State != server_session.ServerSessionStateTerminated {
 			continue
 		}
 
 		isContinue := false
 		for _, cs := range res.ClientSessions {
-			if cs.State != client_session.StateCompleted && cs.State != client_session.StateTimeout {
+			if cs.State != client_session.ClientSessionStateCompleted && cs.State != client_session.ClientSessionStateTimeout {
 				isContinue = true
 				break
 			}
