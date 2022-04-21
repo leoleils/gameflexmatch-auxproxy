@@ -64,9 +64,11 @@ func StartCleanUp(ctx *context.Context) {
 		// invoke OnProcessTerminate func to all processes
 		defaultTerminationTime := 60
 		for _, pro := range pros {
-			_, err := pro.Client.OnProcessTerminate(context2.Background(), &processservice.ProcessTerminateRequest{TerminationTime: int64(defaultTerminationTime)})
+			_, err := pro.Client.OnProcessTerminate(context2.Background(),
+				&processservice.ProcessTerminateRequest{TerminationTime: int64(defaultTerminationTime)})
 			if err != nil {
-				log.SugarLogger.Errorf("[cleaner] failed to invoke on process %d terminate to process for %v", pro.PID, err)
+				log.SugarLogger.Errorf("[cleaner] failed to invoke on process %d terminate to process for %v",
+					pro.PID, err)
 			} else {
 				log.SugarLogger.Infof("[cleaner] succeed to invoke onProcessTerminate to process %d", pro.PID)
 			}
@@ -78,22 +80,7 @@ func StartCleanUp(ctx *context.Context) {
 		wg.Add(len(pros))
 		for _, pro := range pros {
 			// TODO: 是否要设置超时
-			ctx, cancel := context2.WithCancel(context2.Background())
-			go func(pro *healthchecker.Process) {
-				go handlerProcess(pro, cancel)
-				select {
-				case <-ctx.Done():
-					// 处理完成所有的server session和client session，设置进程为Terminated（可能已经成功了）
-					r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
-					_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
-					if err != nil {
-						log.SugarLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.PID, err)
-					} else {
-						log.SugarLogger.Infof("[cleaner] succeed to update process %d state to terminating", pro.PID)
-					}
-					wg.Done()
-				}
-			}(pro)
+			go handleProcess(pro, &wg)
 		}
 
 		wg.Wait()
@@ -107,7 +94,24 @@ func StartCleanUp(ctx *context.Context) {
 	return
 }
 
-func handlerProcess(process *healthchecker.Process, cancelFunc context2.CancelFunc) {
+func handleProcess(pro *healthchecker.Process, wg *sync.WaitGroup) {
+	ctx, cancel := context2.WithCancel(context2.Background())
+	go _handlerProcess(pro, cancel)
+	select {
+	case _, _ = <-ctx.Done():
+		// 处理完成所有的server session和client session，设置进程为Terminated（可能已经成功了）
+		r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
+		_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
+		if err != nil {
+			log.SugarLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.PID, err)
+		} else {
+			log.SugarLogger.Infof("[cleaner] succeed to update process %d state to terminating", pro.PID)
+		}
+		wg.Done()
+	}
+}
+
+func _handlerProcess(process *healthchecker.Process, cancelFunc context2.CancelFunc) {
 	log.SugarLogger.Infof("[cleaner] start to handler terminate process %s", process.Id)
 	// 处理完毕所有的server session
 	defer cancelFunc()
@@ -169,7 +173,7 @@ func handlerServerSessionForTimeLimitProtection(id string, limitTime int, wg *sy
 			if err != nil {
 				log.SugarLogger.Errorf("[cleaner] handler server session for timeLimitProtection failed %v", err)
 			}
-		case <-stopCh:
+		case _,_ = <-stopCh:
 			t.Stop()
 		}
 	}()
@@ -191,7 +195,8 @@ func handlerServerSessionForTimeLimitProtection(id string, limitTime int, wg *sy
 
 		isContinue := false
 		for _, cs := range res.ClientSessions {
-			if cs.State != client_session.ClientSessionStateCompleted && cs.State != client_session.ClientSessionStateTimeout {
+			if cs.State != client_session.ClientSessionStateCompleted &&
+				cs.State != client_session.ClientSessionStateTimeout {
 				isContinue = true
 				break
 			}
@@ -208,6 +213,7 @@ func handlerServerSessionForTimeLimitProtection(id string, limitTime int, wg *sy
 	log.SugarLogger.Infof("[cleaner] success to handler server session %s with time limit protection", id)
 }
 
+// ShowCleanUpState 暴露清理进度
 func ShowCleanUpState(ctx *context.Context) {
 	ctx.JSONResp(ShowCleanUpStateResponse{State: state})
 	return

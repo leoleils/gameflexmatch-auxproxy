@@ -104,12 +104,12 @@ func cover2GameProperties(ssProperties []apis.KV) []*processservice.GameProperty
 	if len(ssProperties) == 0 {
 		return nil
 	}
-	rsl := make([]*processservice.GameProperty, 0)
-	for _, kv := range ssProperties {
-		rsl = append(rsl, &processservice.GameProperty{
+	rsl := make([]*processservice.GameProperty, len(ssProperties))
+	for i, kv := range ssProperties {
+		rsl[i] = &processservice.GameProperty{
 			Key:   kv.Key,
 			Value: kv.Value,
-		})
+		}
 	}
 	return rsl
 }

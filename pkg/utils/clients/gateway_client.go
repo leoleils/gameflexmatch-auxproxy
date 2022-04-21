@@ -112,7 +112,7 @@ func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessSt
 		map[string][]string{},
 		bytes.NewReader(data))
 	if err != nil {
-		log.SugarLogger.Errorf("[gateway client] failed to create update app process request for %v", err)
+		log.SugarLogger.Errorf("[gateway client] failed to create update app process state request for %v", err)
 		return nil, err
 	}
 
@@ -238,7 +238,7 @@ func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServer
 	log.SugarLogger.Infof("[gateway client] update server sesssionstatete url %s", url)
 	req, err := clients.NewRequest("PUT", url, map[string][]string{}, bytes.NewReader(data))
 	if err != nil {
-		log.SugarLogger.Errorf("[gateway client] failed to create update server session request for %v", err)
+		log.SugarLogger.Errorf("[gateway client] failed to create update server session state request for %v", err)
 		return nil, err
 	}
 
@@ -253,11 +253,11 @@ func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServer
 }
 
 // ListClientSessions list client sessions
-func (g *GatewayClient) ListClientSessions(serverSessionID, sort string, offset, limit int) (
+func (g *GatewayClient) ListClientSessions(ssID, sort string, offset, limit int) (
 	*apis.ListClientSessionResponse, error) {
 	req, err := clients.NewRequest("GET", fmt.Sprintf(
 		"http://%s/v1/client-sessions?server_session_id=%s&offset=%d&limit=%d&sort=%s",
-		g.GatewayAddr, serverSessionID, offset, limit, sort), map[string][]string{}, nil)
+		g.GatewayAddr, ssID, offset, limit, sort), map[string][]string{}, nil)
 	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] failed to create list client session requets for %v", err)
 		return nil, err
@@ -309,8 +309,8 @@ func (g *GatewayClient) ListServerSessions(processID string) (*apis.ListServerSe
 		g.GatewayAddr, processID, "CREATED_AT%3Adesc")
 	req, err := clients.NewRequest("GET", url, map[string][]string{}, nil)
 	if err != nil {
-		log.SugarLogger.Errorf("[gateway client] failed to new list server sessions request with processID %s for err %v",
-			processID, err)
+		log.SugarLogger.Errorf("[gateway client] failed to new list server sessions request with processID "+
+			"%s for err %v", processID, err)
 		return nil, err
 	}
 	code, buf, _, err := clients.DoRequest(g.Cli, req)
@@ -332,7 +332,8 @@ func (g *GatewayClient) ListServerSessions(processID string) (*apis.ListServerSe
 }
 
 // FetchServerSessionAllRelativeResources fetch server session and relative resources
-func (g *GatewayClient) FetchServerSessionAllRelativeResources(id string) (*apis.FetchAllResourceForServerSessionResponse, error) {
+func (g *GatewayClient) FetchServerSessionAllRelativeResources(id string) (
+	*apis.FetchAllResourceForServerSessionResponse, error) {
 	url := fmt.Sprintf("http://%s/v1/server-sessions/%s/resources", g.GatewayAddr, id)
 	req, err := clients.NewRequest("GET", url, map[string][]string{}, nil)
 	if err != nil {
@@ -350,12 +351,14 @@ func (g *GatewayClient) FetchServerSessionAllRelativeResources(id string) (*apis
 	var res apis.FetchAllResourceForServerSessionResponse
 	err = json.Unmarshal(buf, &res)
 	if err != nil {
-		log.SugarLogger.Errorf("[gateway client] failed to unmarshal FetchAllResourceForServerSessionResponse for %v", err)
+		log.SugarLogger.Errorf("[gateway client] failed to unmarshal FetchAllResourceForServerSessionResponse "+
+			"for %v", err)
 		return nil, err
 	}
 	return &res, nil
 }
 
+// TerminateServerSessionAllRelativeResources 发送终止server session相关的所有client session
 func (g *GatewayClient) TerminateServerSessionAllRelativeResources(id string) error {
 	url := fmt.Sprintf("http://%s/v1/server-sessions/%s/resources/terminate", g.GatewayAddr, id)
 	req, err := clients.NewRequest("PUT", url, map[string][]string{}, nil)
