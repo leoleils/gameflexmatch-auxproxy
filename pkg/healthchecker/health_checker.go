@@ -27,7 +27,7 @@ type Process struct {
 	GrpcPort   int
 	Status     string
 	LogPath    []string
-	Client     processservice.GameServerGrpcSdkServiceClient
+	Client     processservice.ProcessGrpcSdkServiceClient
 }
 
 type HealthChecker struct {
@@ -93,7 +93,7 @@ func (h *HealthChecker) CreateProcess(pid int, process *Process) error {
 		return fmt.Errorf("failed to create process client for %v", err)
 	}
 
-	cli := processservice.NewGameServerGrpcSdkServiceClient(conn)
+	cli := processservice.NewProcessGrpcSdkServiceClient(conn)
 	process.Client = cli
 
 	_, err = h.ReadProcess(pid)

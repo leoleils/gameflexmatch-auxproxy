@@ -14,165 +14,164 @@ import (
 // Requires gRPC-Go v1.32.0 or later.
 const _ = grpc.SupportPackageIsVersion7
 
-// GameServerGrpcSdkServiceClient is the client API for GameServerGrpcSdkService service.
+// ProcessGrpcSdkServiceClient is the client API for ProcessGrpcSdkService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
-type GameServerGrpcSdkServiceClient interface {
+type ProcessGrpcSdkServiceClient interface {
 	// 接收健康检查请求
 	OnHealthCheck(ctx context.Context, in *HealthCheckRequest, opts ...grpc.CallOption) (*HealthCheckResponse, error)
 	// 接收游戏会话
-	OnStartGameServerSession(ctx context.Context, in *StartGameServerSessionRequest, opts ...grpc.CallOption) (*ProcessResponse, error)
+	OnStartServerSession(ctx context.Context, in *StartServerSessionRequest, opts ...grpc.CallOption) (*ProcessResponse, error)
 	// 结束游戏进程
 	OnProcessTerminate(ctx context.Context, in *ProcessTerminateRequest, opts ...grpc.CallOption) (*ProcessResponse, error)
 }
 
-type gameServerGrpcSdkServiceClient struct {
+type processGrpcSdkServiceClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewGameServerGrpcSdkServiceClient(cc grpc.ClientConnInterface) GameServerGrpcSdkServiceClient {
-	return &gameServerGrpcSdkServiceClient{cc}
+func NewProcessGrpcSdkServiceClient(cc grpc.ClientConnInterface) ProcessGrpcSdkServiceClient {
+	return &processGrpcSdkServiceClient{cc}
 }
 
-func (c *gameServerGrpcSdkServiceClient) OnHealthCheck(ctx context.Context, in *HealthCheckRequest, opts ...grpc.CallOption) (*HealthCheckResponse, error) {
+func (c *processGrpcSdkServiceClient) OnHealthCheck(ctx context.Context, in *HealthCheckRequest, opts ...grpc.CallOption) (*HealthCheckResponse, error) {
 	out := new(HealthCheckResponse)
-	err := c.cc.Invoke(ctx, "/processService.GameServerGrpcSdkService/OnHealthCheck", in, out, opts...)
+	err := c.cc.Invoke(ctx, "/processService.ProcessGrpcSdkService/OnHealthCheck", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *gameServerGrpcSdkServiceClient) OnStartGameServerSession(ctx context.Context, in *StartGameServerSessionRequest, opts ...grpc.CallOption) (*ProcessResponse, error) {
+func (c *processGrpcSdkServiceClient) OnStartServerSession(ctx context.Context, in *StartServerSessionRequest, opts ...grpc.CallOption) (*ProcessResponse, error) {
 	out := new(ProcessResponse)
-	err := c.cc.Invoke(ctx, "/processService.GameServerGrpcSdkService/OnStartGameServerSession", in, out, opts...)
+	err := c.cc.Invoke(ctx, "/processService.ProcessGrpcSdkService/OnStartServerSession", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *gameServerGrpcSdkServiceClient) OnProcessTerminate(ctx context.Context, in *ProcessTerminateRequest, opts ...grpc.CallOption) (*ProcessResponse, error) {
+func (c *processGrpcSdkServiceClient) OnProcessTerminate(ctx context.Context, in *ProcessTerminateRequest, opts ...grpc.CallOption) (*ProcessResponse, error) {
 	out := new(ProcessResponse)
-	err := c.cc.Invoke(ctx, "/processService.GameServerGrpcSdkService/OnProcessTerminate", in, out, opts...)
+	err := c.cc.Invoke(ctx, "/processService.ProcessGrpcSdkService/OnProcessTerminate", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// GameServerGrpcSdkServiceServer is the server API for GameServerGrpcSdkService service.
-// All implementations must embed UnimplementedGameServerGrpcSdkServiceServer
+// ProcessGrpcSdkServiceServer is the server API for ProcessGrpcSdkService service.
+// All implementations must embed UnimplementedProcessGrpcSdkServiceServer
 // for forward compatibility
-type GameServerGrpcSdkServiceServer interface {
+type ProcessGrpcSdkServiceServer interface {
 	// 接收健康检查请求
 	OnHealthCheck(context.Context, *HealthCheckRequest) (*HealthCheckResponse, error)
 	// 接收游戏会话
-	OnStartGameServerSession(context.Context, *StartGameServerSessionRequest) (*ProcessResponse, error)
+	OnStartServerSession(context.Context, *StartServerSessionRequest) (*ProcessResponse, error)
 	// 结束游戏进程
 	OnProcessTerminate(context.Context, *ProcessTerminateRequest) (*ProcessResponse, error)
-	mustEmbedUnimplementedGameServerGrpcSdkServiceServer()
+	mustEmbedUnimplementedProcessGrpcSdkServiceServer()
 }
 
-// UnimplementedGameServerGrpcSdkServiceServer must be embedded to have forward compatible implementations.
-type UnimplementedGameServerGrpcSdkServiceServer struct {
+// UnimplementedProcessGrpcSdkServiceServer must be embedded to have forward compatible implementations.
+type UnimplementedProcessGrpcSdkServiceServer struct {
 }
 
-func (UnimplementedGameServerGrpcSdkServiceServer) OnHealthCheck(context.Context, *HealthCheckRequest) (*HealthCheckResponse, error) {
+func (UnimplementedProcessGrpcSdkServiceServer) OnHealthCheck(context.Context, *HealthCheckRequest) (*HealthCheckResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method OnHealthCheck not implemented")
 }
-func (UnimplementedGameServerGrpcSdkServiceServer) OnStartGameServerSession(context.Context, *StartGameServerSessionRequest) (*ProcessResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method OnStartGameServerSession not implemented")
+func (UnimplementedProcessGrpcSdkServiceServer) OnStartServerSession(context.Context, *StartServerSessionRequest) (*ProcessResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method OnStartServerSession not implemented")
 }
-func (UnimplementedGameServerGrpcSdkServiceServer) OnProcessTerminate(context.Context, *ProcessTerminateRequest) (*ProcessResponse, error) {
+func (UnimplementedProcessGrpcSdkServiceServer) OnProcessTerminate(context.Context, *ProcessTerminateRequest) (*ProcessResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method OnProcessTerminate not implemented")
 }
-func (UnimplementedGameServerGrpcSdkServiceServer) mustEmbedUnimplementedGameServerGrpcSdkServiceServer() {
-}
+func (UnimplementedProcessGrpcSdkServiceServer) mustEmbedUnimplementedProcessGrpcSdkServiceServer() {}
 
-// UnsafeGameServerGrpcSdkServiceServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to GameServerGrpcSdkServiceServer will
+// UnsafeProcessGrpcSdkServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to ProcessGrpcSdkServiceServer will
 // result in compilation errors.
-type UnsafeGameServerGrpcSdkServiceServer interface {
-	mustEmbedUnimplementedGameServerGrpcSdkServiceServer()
+type UnsafeProcessGrpcSdkServiceServer interface {
+	mustEmbedUnimplementedProcessGrpcSdkServiceServer()
 }
 
-func RegisterGameServerGrpcSdkServiceServer(s grpc.ServiceRegistrar, srv GameServerGrpcSdkServiceServer) {
-	s.RegisterService(&GameServerGrpcSdkService_ServiceDesc, srv)
+func RegisterProcessGrpcSdkServiceServer(s grpc.ServiceRegistrar, srv ProcessGrpcSdkServiceServer) {
+	s.RegisterService(&ProcessGrpcSdkService_ServiceDesc, srv)
 }
 
-func _GameServerGrpcSdkService_OnHealthCheck_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ProcessGrpcSdkService_OnHealthCheck_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HealthCheckRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(GameServerGrpcSdkServiceServer).OnHealthCheck(ctx, in)
+		return srv.(ProcessGrpcSdkServiceServer).OnHealthCheck(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/processService.GameServerGrpcSdkService/OnHealthCheck",
+		FullMethod: "/processService.ProcessGrpcSdkService/OnHealthCheck",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(GameServerGrpcSdkServiceServer).OnHealthCheck(ctx, req.(*HealthCheckRequest))
+		return srv.(ProcessGrpcSdkServiceServer).OnHealthCheck(ctx, req.(*HealthCheckRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _GameServerGrpcSdkService_OnStartGameServerSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(StartGameServerSessionRequest)
+func _ProcessGrpcSdkService_OnStartServerSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartServerSessionRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(GameServerGrpcSdkServiceServer).OnStartGameServerSession(ctx, in)
+		return srv.(ProcessGrpcSdkServiceServer).OnStartServerSession(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/processService.GameServerGrpcSdkService/OnStartGameServerSession",
+		FullMethod: "/processService.ProcessGrpcSdkService/OnStartServerSession",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(GameServerGrpcSdkServiceServer).OnStartGameServerSession(ctx, req.(*StartGameServerSessionRequest))
+		return srv.(ProcessGrpcSdkServiceServer).OnStartServerSession(ctx, req.(*StartServerSessionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _GameServerGrpcSdkService_OnProcessTerminate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ProcessGrpcSdkService_OnProcessTerminate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ProcessTerminateRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(GameServerGrpcSdkServiceServer).OnProcessTerminate(ctx, in)
+		return srv.(ProcessGrpcSdkServiceServer).OnProcessTerminate(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/processService.GameServerGrpcSdkService/OnProcessTerminate",
+		FullMethod: "/processService.ProcessGrpcSdkService/OnProcessTerminate",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(GameServerGrpcSdkServiceServer).OnProcessTerminate(ctx, req.(*ProcessTerminateRequest))
+		return srv.(ProcessGrpcSdkServiceServer).OnProcessTerminate(ctx, req.(*ProcessTerminateRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-// GameServerGrpcSdkService_ServiceDesc is the grpc.ServiceDesc for GameServerGrpcSdkService service.
+// ProcessGrpcSdkService_ServiceDesc is the grpc.ServiceDesc for ProcessGrpcSdkService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var GameServerGrpcSdkService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "processService.GameServerGrpcSdkService",
-	HandlerType: (*GameServerGrpcSdkServiceServer)(nil),
+var ProcessGrpcSdkService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "processService.ProcessGrpcSdkService",
+	HandlerType: (*ProcessGrpcSdkServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
 			MethodName: "OnHealthCheck",
-			Handler:    _GameServerGrpcSdkService_OnHealthCheck_Handler,
+			Handler:    _ProcessGrpcSdkService_OnHealthCheck_Handler,
 		},
 		{
-			MethodName: "OnStartGameServerSession",
-			Handler:    _GameServerGrpcSdkService_OnStartGameServerSession_Handler,
+			MethodName: "OnStartServerSession",
+			Handler:    _ProcessGrpcSdkService_OnStartServerSession_Handler,
 		},
 		{
 			MethodName: "OnProcessTerminate",
-			Handler:    _GameServerGrpcSdkService_OnProcessTerminate_Handler,
+			Handler:    _ProcessGrpcSdkService_OnProcessTerminate_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

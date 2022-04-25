@@ -86,21 +86,21 @@ func StartServerSession(ctx *context.Context) {
 			joinable = true
 		}
 		gameProperties := cover2GameProperties(ss.SessionProperties)
-		req := &processservice.StartGameServerSessionRequest{
-			GameServerSession: &processservice.GameServerSession{
-				GameServerSessionId:   ss.ID,
-				FleetId:               ss.FleetID,
-				Name:                  ss.Name,
-				MaxPlayers:            int32(ss.MaxClientSessionNum),
-				Joinable:              joinable,
-				GameProperties:        gameProperties,
-				Port:                  int32(ss.ClientPort),
-				IpAddress:             ss.PublicIP,
-				GameServerSessionData: ss.SessionData,
+		req := &processservice.StartServerSessionRequest{
+			ServerSession: &processservice.ServerSession{
+				ServerSessionId:   ss.ID,
+				FleetId:           ss.FleetID,
+				Name:              ss.Name,
+				MaxClients:        int32(ss.MaxClientSessionNum),
+				Joinable:          joinable,
+				SessionProperties: gameProperties,
+				Port:              int32(ss.ClientPort),
+				IpAddress:         ss.PublicIP,
+				SessionData:       ss.SessionData,
 			},
 		}
 		log.SugarLogger.Infof("[http server] fetch process %d start call on start game server session", process.PID)
-		_, err = process.Client.OnStartGameServerSession(ctx2, req)
+		_, err = process.Client.OnStartServerSession(ctx2, req)
 		if err != nil {
 			log.SugarLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)
 		}
@@ -110,13 +110,13 @@ func StartServerSession(ctx *context.Context) {
 
 }
 
-func cover2GameProperties(ssProperties []apis.KV) []*processservice.GameProperty {
+func cover2GameProperties(ssProperties []apis.KV) []*processservice.SessionProperty {
 	if len(ssProperties) == 0 {
 		return nil
 	}
-	rsl := make([]*processservice.GameProperty, len(ssProperties))
+	rsl := make([]*processservice.SessionProperty, len(ssProperties))
 	for i, kv := range ssProperties {
-		rsl[i] = &processservice.GameProperty{
+		rsl[i] = &processservice.SessionProperty{
 			Key:   kv.Key,
 			Value: kv.Value,
 		}

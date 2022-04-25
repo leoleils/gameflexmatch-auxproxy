@@ -7,8 +7,8 @@ import (
 	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
 	client_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
 	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/errors"
 	"context"
 	"fmt"
 	"net"
@@ -25,7 +25,7 @@ type GrpcServer struct {
 	FleetID    string
 	InstanceID string
 	Addr       string
-	auxproxyservice.GseGrpcSdkServiceServer
+	auxproxyservice.ScaseGrpcSdkServiceServer
 }
 
 // GServer grpc server
@@ -53,7 +53,7 @@ func (g *GrpcServer) Work() {
 	}
 
 	gs := grpc.NewServer()
-	auxproxyservice.RegisterGseGrpcSdkServiceServer(gs, g)
+	auxproxyservice.RegisterScaseGrpcSdkServiceServer(gs, g)
 	go gs.Serve(lis)
 
 	log.SugarLogger.Infof("[grpc server] succeed to start grpc server")
@@ -67,42 +67,20 @@ func (g *GrpcServer) ProcessReady(ctx context.Context, req *auxproxyservice.Proc
 
 	pid := int(req.Pid)
 
-	cfg := configmanager.ConfMgr.Config.InstanceConfig
-	// 1. register and update app process to gateway
-	registerReq := &apis.RegisterAppProcessRequest{
-		PID:            pid,
-		InstanceID:     configmanager.ConfMgr.Config.InstanceID,
-		ScalingGroupID: configmanager.ConfMgr.Config.ScalingGroupID,
-		FleetID:        configmanager.ConfMgr.Config.FleetID,
-		PublicIP:       configmanager.ConfMgr.Config.PublicIP,
-		PrivateIP:      configmanager.ConfMgr.Config.PrivateIP,
-		AuxProxyPort:   configmanager.ConfMgr.AuxProxyPort,
-
-		MaxServerSessionNum:                     cfg.RuntimeConfiguration.MaxConcurrentServerSessionsPerProcess,
-		NewServerSessionProtectionPolicy:        cfg.ServerSessionProtectionPolicy,
-		ServerSessionProtectionTimeLimitMinutes: cfg.ServerSessionProtectionTimeLimitMinutes,
-		ServerSessionActivationTimeoutSeconds:   cfg.RuntimeConfiguration.ServerSessionActivationTimeoutSeconds,
-	}
-
-	res, err := clients.GWClient.RegisterProcess(registerReq)
+	res, err := registerProcess(pid)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to create process to gateway for %v", err)
-		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to add process to gateway")
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessReadyError(err.Error())},
+			fmt.Errorf("failed to add process to gateway")
 	}
 
 	log.SugarLogger.Infof("[sdk server] succeed to register an app process to app gateway")
 
-	updateReq := &apis.UpdateAppProcessRequest{
-		ClientPort: int(req.ClientPort),
-		GrpcPort:   int(req.GrpcPort),
-		LogPath:    req.LogPathsToUpload,
-		State:      app_process.AppProcessStateActive,
-	}
-
-	_, err = clients.GWClient.UpdateProcess(res.AppProcess.ID, updateReq)
+	_, err = updateProcess(int(req.ClientPort), int(req.GrpcPort), req.LogPathsToUpload, res.AppProcess.ID)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to update process to gateway for %v", err)
-		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to update process to gateway")
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessReadyError(err.Error())},
+			fmt.Errorf("failed to update process to gateway")
 	}
 
 	log.SugarLogger.Infof("[sdk server] succeed to update an app process to app gateway")
@@ -118,7 +96,8 @@ func (g *GrpcServer) ProcessReady(ctx context.Context, req *auxproxyservice.Proc
 	})
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to create process to health checker for %v", err)
-		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to add process to health checker")
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessReadyError(err.Error())},
+			fmt.Errorf("failed to add process to health checker")
 	}
 
 	return &auxproxyservice.AuxProxyResponse{}, nil
@@ -134,7 +113,7 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 	pro, err := healthchecker.HChecker.ReadProcess(pid)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to read a process before deleting it for %v", err)
-		return &auxproxyservice.AuxProxyResponse{},
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessEndingError(err.Error())},
 			fmt.Errorf("failed to read a process before deleting process from health checker")
 	}
 
@@ -145,7 +124,8 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 	_, err = clients.GWClient.UpdateProcessState(pro.Id, r)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to delete process to gateway for %v", err)
-		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to delete process to gateway")
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessEndingError(err.Error())},
+			fmt.Errorf("failed to delete process to gateway")
 	}
 
 	log.SugarLogger.Infof("[sdk server] succeed to set an app process %s to terminated to app gateway", pro.Id)
@@ -154,15 +134,16 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 	err = healthchecker.HChecker.DeleteProcess(pid)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to delete process from health checker for %v", err)
-		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to delete process from health checker")
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessEndingError(err.Error())},
+			fmt.Errorf("failed to delete process from health checker")
 	}
 
 	return &auxproxyservice.AuxProxyResponse{}, nil
 }
 
-// ActivateGameServerSession activate game server session service
-func (g *GrpcServer) ActivateGameServerSession(ctx context.Context,
-	req *auxproxyservice.ActivateGameServerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
+// ActivateServerSession activate game server session service
+func (g *GrpcServer) ActivateServerSession(ctx context.Context,
+	req *auxproxyservice.ActivateServerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
 
 	log.SugarLogger.Infof("[sdk server] grpc sever receive ActivateGameServerSession")
 	// active server session to gateway
@@ -171,82 +152,86 @@ func (g *GrpcServer) ActivateGameServerSession(ctx context.Context,
 		StateReason: "process server session ready",
 	}
 
-	_, err := clients.GWClient.UpdateServerSessionState(req.GameServerSessionId, r)
+	_, err := clients.GWClient.UpdateServerSessionState(req.ServerSessionId, r)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to update server session to gateway for %v", err)
-		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to active server session to gateway")
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewActivateServerSessionError(err.Error())},
+			fmt.Errorf("failed to active server session to gateway")
 	}
 
 	log.SugarLogger.Infof("[sdk server] success update server session id %s with req %v to gateway",
-		req.GameServerSessionId, r)
+		req.ServerSessionId, r)
 
 	return &auxproxyservice.AuxProxyResponse{}, nil
 }
 
-// TerminateGameServerSession terminate game server session service
-func (g *GrpcServer) TerminateGameServerSession(ctx context.Context,
-	req *auxproxyservice.TerminateGameServerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
+// TerminateServerSession terminate game server session service
+func (g *GrpcServer) TerminateServerSession(ctx context.Context,
+	req *auxproxyservice.TerminateServerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
 
 	// termintate server session to gateway
 	r := &apis.UpdateServerSessionStateRequest{
 		State:       server_session.ServerSessionStateTerminated,
 		StateReason: "process terminate the server session",
 	}
-	_, err := clients.GWClient.UpdateServerSessionState(req.GameServerSessionId, r)
+	_, err := clients.GWClient.UpdateServerSessionState(req.GetServerSessionId(), r)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to update server session to gateway for %v", err)
-		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to terminate server session to gateway")
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewTerminateServerSessionError(err.Error())},
+			fmt.Errorf("failed to terminate server session to gateway")
 	}
 	log.SugarLogger.Infof("[sdk server] success update server session id %s with req %v to gateway",
-		req.GameServerSessionId, r)
+		req.GetServerSessionId(), r)
 	return &auxproxyservice.AuxProxyResponse{}, nil
 
 }
 
-// AcceptPlayerSession accept client session service
+// AcceptClientSession accept client session service
 // 玩家加入 改变状态,server session 中的client session count加1
-func (g *GrpcServer) AcceptPlayerSession(ctx context.Context,
-	req *auxproxyservice.AcceptPlayerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
+func (g *GrpcServer) AcceptClientSession(ctx context.Context,
+	req *auxproxyservice.AcceptClientSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
 	r := &apis.UpdateClientSessionRequestForAuxProxy{
 		State: client_session.ClientSessionStateConnected,
 	}
 
-	_, err := clients.GWClient.UpdateClientSessionState(req.PlayerSessionId, r)
+	_, err := clients.GWClient.UpdateClientSessionState(req.GetClientSessionId(), r)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to update client session to gateway for %v", err)
-		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed ti update client session to gateway")
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewAcceptClientSessionError(err.Error())},
+			fmt.Errorf("failed ti update client session to gateway")
 	}
 	log.SugarLogger.Infof("[sdk server] success update client "+
-		"session id %s with req %v to gateway", req.PlayerSessionId, r)
+		"session id %s with req %v to gateway", req.GetClientSessionId(), r)
 	return &auxproxyservice.AuxProxyResponse{}, nil
 }
 
-// RemovePlayerSession remove client session
+// RemoveClientSession remove client session
 // 玩家移除  改变状态，server session的client session连接数减1
-func (g *GrpcServer) RemovePlayerSession(ctx context.Context,
-	req *auxproxyservice.RemovePlayerSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
+func (g *GrpcServer) RemoveClientSession(ctx context.Context,
+	req *auxproxyservice.RemoveClientSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
 	// complete client session to gateway
 	r := &apis.UpdateClientSessionRequestForAuxProxy{
 		State: client_session.ClientSessionStateCompleted,
 	}
 
-	_, err := clients.GWClient.UpdateClientSessionState(req.PlayerSessionId, r)
+	_, err := clients.GWClient.UpdateClientSessionState(req.GetClientSessionId(), r)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to update client session to gateway for %v", err)
-		return &auxproxyservice.AuxProxyResponse{}, fmt.Errorf("failed to update client session to gateway")
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewRemoveClientSessionError(err.Error())},
+			fmt.Errorf("failed to update client session to gateway")
 	}
 	log.SugarLogger.Infof("[sdk server] success update client session "+
-		"id %s with req %v to gateway", req.PlayerSessionId, r)
+		"id %s with req %v to gateway", req.GetClientSessionId(), r)
 	return &auxproxyservice.AuxProxyResponse{}, nil
 }
 
-// UpdatePlayerSessionCreationPolicy update client session creation policy
+// UpdateClientSessionCreationPolicy update client session creation policy
 // 更改玩家接入策略
-func (g *GrpcServer) UpdatePlayerSessionCreationPolicy(ctx context.Context,
-	req *auxproxyservice.UpdatePlayerSessionCreationPolicyRequest) (*auxproxyservice.AuxProxyResponse, error) {
+func (g *GrpcServer) UpdateClientSessionCreationPolicy(ctx context.Context,
+	req *auxproxyservice.UpdateClientSessionCreationPolicyRequest) (*auxproxyservice.AuxProxyResponse, error) {
 
-	serverSessionID := req.GetGameServerSessionId()
-	newClientSessionCreationPolicyRequest := req.GetNewPlayerSessionCreationPolicy()
+	serverSessionID := req.GetServerSessionId()
+	newClientSessionCreationPolicyRequest := req.GetNewClientSessionCreationPolicy()
 
 	ss, err := clients.GWClient.GetServerSessionByID(serverSessionID)
 	if err != nil {
@@ -266,20 +251,20 @@ func (g *GrpcServer) UpdatePlayerSessionCreationPolicy(ctx context.Context,
 	return &auxproxyservice.AuxProxyResponse{}, nil
 }
 
-// DescribePlayerSessions describe client session service
+// DescribeClientSessions describe client session service
 // 获取某个玩家信息 从进程中获取玩家信息
-func (g *GrpcServer) DescribePlayerSessions(ctx context.Context,
-	req *auxproxyservice.DescribePlayerSessionsRequest) (*auxproxyservice.DescribePlayerSessionsResponse, error) {
+func (g *GrpcServer) DescribeClientSessions(ctx context.Context,
+	req *auxproxyservice.DescribeClientSessionsRequest) (*auxproxyservice.DescribeClientSessionsResponse, error) {
 	log.SugarLogger.Infof("[sdk server] grpc server receive DescribePlayerSession")
 
-	ans := &auxproxyservice.DescribePlayerSessionsResponse{}
-	var css []*auxproxyservice.PlayerSession
+	ans := &auxproxyservice.DescribeClientSessionsResponse{}
+	var css []*auxproxyservice.ClientSession
 
-	serverSessionID := req.GetGameServerSessionId()
+	serverSessionID := req.GetServerSessionId()
 
-	playerID := req.GetPlayerId()
-	playerSessionID := req.GetPlayerSessionId()
-	playerSessionStatusFilter := req.PlayerSessionStatusFilter
+	playerID := req.GetClientId()
+	playerSessionID := req.GetClientSessionId()
+	playerSessionStatusFilter := req.GetClientSessionStatusFilter()
 	limitNum := req.GetLimit()
 
 	nextTokenStr := req.GetNextToken()
@@ -295,23 +280,23 @@ func (g *GrpcServer) DescribePlayerSessions(ctx context.Context,
 		log.SugarLogger.Infof("[sdk server] can not find client sessions ")
 	}
 	for _, cs := range clientSessionType.ClientSessions {
-		play := auxproxyservice.PlayerSession{}
-		play.PlayerId = cs.ClientID
-		play.PlayerSessionId = cs.ID
+		play := auxproxyservice.ClientSession{}
+		play.ClientId = cs.ClientID
+		play.ClientSessionId = cs.ID
 		play.FleetId = cs.FleetID
 		play.IpAddress = cs.PublicIP
 		play.Port = int32(cs.ClientPort)
-		play.PlayerData = cs.ClientData
+		play.ClientData = cs.ClientData
 		play.Status = cs.State
-		play.GameServerSessionId = cs.ServerSessionID
+		play.ServerSessionId = cs.ServerSessionID
 		css = append(css, &play)
 	}
 
 	// 基于playerSessionID进行筛选
 	if playerSessionID != "" {
-		var cssPlayerSessionID []*auxproxyservice.PlayerSession
+		var cssPlayerSessionID []*auxproxyservice.ClientSession
 		for _, playerSessionMember := range css {
-			if playerSessionMember.PlayerSessionId == playerSessionID {
+			if playerSessionMember.ClientSessionId == playerSessionID {
 				cssPlayerSessionID = append(cssPlayerSessionID, playerSessionMember)
 			}
 		}
@@ -321,9 +306,9 @@ func (g *GrpcServer) DescribePlayerSessions(ctx context.Context,
 	// 基于playerID进行筛选
 
 	if playerID != "" {
-		var cssPlayerID []*auxproxyservice.PlayerSession
+		var cssPlayerID []*auxproxyservice.ClientSession
 		for _, playerSessionMember := range css {
-			if playerSessionMember.PlayerId == playerID {
+			if playerSessionMember.ClientId == playerID {
 				cssPlayerID = append(cssPlayerID, playerSessionMember)
 			}
 		}
@@ -332,7 +317,7 @@ func (g *GrpcServer) DescribePlayerSessions(ctx context.Context,
 
 	// 基于playerSessionStatusFilter进行筛选
 	if playerSessionStatusFilter != "" {
-		var cssPlayerSessionStatusFilter []*auxproxyservice.PlayerSession
+		var cssPlayerSessionStatusFilter []*auxproxyservice.ClientSession
 		for _, playerSessionMember := range css {
 			if playerSessionMember.Status == playerSessionStatusFilter {
 				cssPlayerSessionStatusFilter = append(cssPlayerSessionStatusFilter, playerSessionMember)
@@ -341,7 +326,7 @@ func (g *GrpcServer) DescribePlayerSessions(ctx context.Context,
 		css = cssPlayerSessionStatusFilter
 	}
 
-	ans.PlayerSessions = css
+	ans.ClientSessions = css
 	ans.NextToken = req.NextToken
 
 	return ans, nil
