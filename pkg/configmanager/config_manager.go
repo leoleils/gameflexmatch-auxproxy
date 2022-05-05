@@ -124,18 +124,17 @@ func (c *ConfigManager) work() {
 	firstChan := make(chan bool, 1)
 	firstChan <- true
 
+	once := sync.Once{}
+
 	for {
 		select {
 		case <-ticker.C:
-		case _, ok := <-firstChan:
-			if !ok {
-				continue
-			}
+		case <-firstChan:
 		case <-c.StopChan:
 			log.SugarLogger.Infof("[config manager] get config stopped")
 			return
 		}
-
+		log.SugarLogger.Infof("[config manager] time to check configuration (every %v)", c.Interval)
 		req, err := clients.NewRequest("GET", c.RuntimeConfigurationQueryPath, map[string][]string{}, nil)
 		if err != nil {
 			log.SugarLogger.Errorf("[config manager] failed to get runtime config for %v", err)
@@ -158,7 +157,9 @@ func (c *ConfigManager) work() {
 
 		c.Config.InstanceConfig = rtcResp.InstanceConfiguration
 
-		c.ConfigGetChan <- true
+		once.Do(func() {
+			c.ConfigGetChan <- true
+		})
 
 		log.SugarLogger.Infof("[config manager] has config %v", c)
 
