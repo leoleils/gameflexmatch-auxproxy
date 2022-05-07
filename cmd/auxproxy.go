@@ -20,9 +20,11 @@ import (
 )
 
 type Options struct {
-	auxProxyAddr string
-	grpcAddr     string
-	gatewayAddr  string
+	auxProxyAddr   string
+	grpcAddr       string
+	gatewayAddr    string
+	cmdFleetId     string
+	scalingGroupId string
 }
 
 var opts Options
@@ -32,6 +34,10 @@ func init() {
 	flag.StringVar(&opts.grpcAddr, "grpc-address", "0.0.0.0:60002",
 		"grpc address, this should listen at localhost, or we can not get right peer ip")
 	flag.StringVar(&opts.gatewayAddr, "gateway-address", "", "application gateway address")
+	flag.StringVar(&opts.gatewayAddr, "gateway-address", "", "application gateway address")
+	flag.StringVar(&opts.cmdFleetId, "cmd-fleet-id", "", "fleet id from cmd")
+	flag.StringVar(&opts.scalingGroupId, "scaling-group-id", "", "scaling group id from cmd")
+
 }
 
 func main() {
@@ -47,7 +53,7 @@ func main() {
 		return
 	}
 	log.SugarLogger.Infof("auxproxyaddr %s, port %s", opts.auxProxyAddr, p)
-	err = configmanager.InitConfigManager(opts.gatewayAddr, p, 60*time.Second) // default config fetch interval
+	err = configmanager.InitConfigManager(opts.gatewayAddr, p, opts.cmdFleetId, opts.scalingGroupId, 60*time.Second) // default config fetch interval
 	if err != nil {
 		log.SugarLogger.Errorf("[main] failed to init config manager for %v", err)
 		return

@@ -46,7 +46,7 @@ type ConfigManager struct {
 var ConfMgr *ConfigManager
 
 // InitConfigManager init config manager
-func InitConfigManager(gatewayAddr, auxProxyPortStr string, interval time.Duration) (retErr error) {
+func InitConfigManager(gatewayAddr, auxProxyPortStr, cmdFleetId, scalingGroupId string, interval time.Duration) (retErr error) {
 	once := sync.Once{}
 	once.Do(func() {
 		// get fleet id
@@ -57,6 +57,14 @@ func InitConfigManager(gatewayAddr, auxProxyPortStr string, interval time.Durati
 		}
 		if gatewayAddr != "" {
 			gwAddr = gatewayAddr
+		}
+
+		if cmdFleetId != "" {
+			fleetID = cmdFleetId
+		}
+
+		if scalingGroupId != "" {
+			sgID = scalingGroupId
 		}
 
 		// get instance id
