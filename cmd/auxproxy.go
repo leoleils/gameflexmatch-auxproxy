@@ -3,7 +3,6 @@
 package main
 
 import (
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/httpserver"
 	"flag"
 	"net"
 	"os"
@@ -14,6 +13,7 @@ import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/grpcserver"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/httpserver"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
@@ -34,10 +34,8 @@ func init() {
 	flag.StringVar(&opts.grpcAddr, "grpc-address", "0.0.0.0:60002",
 		"grpc address, this should listen at localhost, or we can not get right peer ip")
 	flag.StringVar(&opts.gatewayAddr, "gateway-address", "", "application gateway address")
-	flag.StringVar(&opts.gatewayAddr, "gateway-address", "", "application gateway address")
 	flag.StringVar(&opts.cmdFleetId, "cmd-fleet-id", "", "fleet id from cmd")
 	flag.StringVar(&opts.scalingGroupId, "scaling-group-id", "", "scaling group id from cmd")
-
 }
 
 func main() {
