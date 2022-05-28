@@ -3,20 +3,22 @@
 package httpserver
 
 import (
+	context2 "context"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/beego/beego/v2/server/web/context"
+
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
 	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
 	client_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
 	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/sdk/processservice"
-	context2 "context"
-	"github.com/beego/beego/v2/server/web/context"
-	"net/http"
-	"sync"
-	"time"
 )
 
 const (
@@ -45,19 +47,19 @@ func StartCleanUp(ctx *context.Context) {
 		log.SugarLogger.Infof("[cleaner] stop config manager")
 
 		// stop health checker
-		healthchecker.HChecker.Stop()
-		log.SugarLogger.Infof("[cleaner] stop health checker")
+		processmanager.ProcessMgr.Stop()
+		log.SugarLogger.Infof("[cleaner] stop process manager")
 
 		// update all processes state to terminating
-		pros := healthchecker.HChecker.ListProcesses()
+		pros := processmanager.ProcessMgr.GetAllRunningProcesses()
 		for _, pro := range pros {
 			r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminating}
 
 			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 			if err != nil {
-				log.SugarLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.PID, err)
+				log.SugarLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.Pid, err)
 			} else {
-				log.SugarLogger.Infof("[cleaner] succeed to update process %d state to terminating", pro.PID)
+				log.SugarLogger.Infof("[cleaner] succeed to update process %d state to terminating", pro.Pid)
 			}
 		}
 
@@ -68,9 +70,9 @@ func StartCleanUp(ctx *context.Context) {
 				&processservice.ProcessTerminateRequest{TerminationTime: int64(defaultTerminationTime)})
 			if err != nil {
 				log.SugarLogger.Errorf("[cleaner] failed to invoke on process %d terminate to process for %v",
-					pro.PID, err)
+					pro.Pid, err)
 			} else {
-				log.SugarLogger.Infof("[cleaner] succeed to invoke onProcessTerminate to process %d", pro.PID)
+				log.SugarLogger.Infof("[cleaner] succeed to invoke onProcessTerminate to process %d", pro.Pid)
 			}
 		}
 
@@ -94,7 +96,7 @@ func StartCleanUp(ctx *context.Context) {
 	return
 }
 
-func handleProcess(pro *healthchecker.Process, wg *sync.WaitGroup) {
+func handleProcess(pro *processmanager.Process, wg *sync.WaitGroup) {
 	ctx, cancel := context2.WithCancel(context2.Background())
 	go _handlerProcess(pro, cancel)
 	select {
@@ -103,15 +105,15 @@ func handleProcess(pro *healthchecker.Process, wg *sync.WaitGroup) {
 		r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
 		_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 		if err != nil {
-			log.SugarLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.PID, err)
+			log.SugarLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.Pid, err)
 		} else {
-			log.SugarLogger.Infof("[cleaner] succeed to update process %d state to terminating", pro.PID)
+			log.SugarLogger.Infof("[cleaner] succeed to update process %d state to terminating", pro.Pid)
 		}
 		wg.Done()
 	}
 }
 
-func _handlerProcess(process *healthchecker.Process, cancelFunc context2.CancelFunc) {
+func _handlerProcess(process *processmanager.Process, cancelFunc context2.CancelFunc) {
 	log.SugarLogger.Infof("[cleaner] start to handler terminate process %s", process.Id)
 	// 处理完毕所有的server session
 	defer cancelFunc()
@@ -173,7 +175,7 @@ func handlerServerSessionForTimeLimitProtection(id string, limitTime int, wg *sy
 			if err != nil {
 				log.SugarLogger.Errorf("[cleaner] handler server session for timeLimitProtection failed %v", err)
 			}
-		case _,_ = <-stopCh:
+		case _, _ = <-stopCh:
 			t.Stop()
 		}
 	}()

@@ -1,6 +1,6 @@
 // Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
 
-package grpcserver
+package processmanager
 
 import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
@@ -9,11 +9,12 @@ import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 )
 
-func registerProcess(pid int) (*apis.RegisterAppProcessResponse, error) {
+func registerProcess(pid int, bizPid int) (*apis.RegisterAppProcessResponse, error) {
 	cfg := configmanager.ConfMgr.Config.InstanceConfig
 	// 1. register and update app process to gateway
 	registerReq := &apis.RegisterAppProcessRequest{
 		PID:            pid,
+		BizPID:         bizPid,
 		InstanceID:     configmanager.ConfMgr.Config.InstanceID,
 		ScalingGroupID: configmanager.ConfMgr.Config.ScalingGroupID,
 		FleetID:        configmanager.ConfMgr.Config.FleetID,

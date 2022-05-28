@@ -3,52 +3,72 @@
 package processmanager
 
 import (
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mitchellh/go-ps"
+	"google.golang.org/grpc"
+
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
+	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/sdk/processservice"
+)
+
+const (
+	newProcessLaunchInterval   = 50 * time.Second
+	processHealthCheckInterval = 30 * time.Second
 )
 
 type Process struct {
+	// 启动路径的信息
 	LaunchPath string
 	Parameters string
-}
 
-type RunningProcess struct {
-	Pid int
-
-	Process
+	// 运行时信息
+	Pid        int
+	BizPid     int
+	Id         string
+	Ip         string
+	ClientPort int
+	GrpcPort   int
+	Status     string
+	LogPath    []string
+	Client     processservice.ProcessGrpcSdkServiceClient
 }
 
 type ProcessManager struct {
 	ToBeStartedProcess []*Process
-	Processes          []*RunningProcess
+	Processes          []*Process
 
 	ToBeStartedProcessMux sync.RWMutex
 	ProcessMux            sync.RWMutex
 
-	Interval time.Duration
-
 	WaitChan chan int
+	stopCh   chan struct{}
 }
 
 // ProcessMgr process manager
 var ProcessMgr *ProcessManager
 
 // InitProcessManager init process manager
-func InitProcessManager(interval time.Duration) {
+func InitProcessManager() {
 	var once sync.Once
 	once.Do(func() {
 		ProcessMgr = &ProcessManager{
-			Interval:              interval,
 			ToBeStartedProcessMux: sync.RWMutex{},
 			ToBeStartedProcess:    []*Process{},
 			WaitChan:              make(chan int, 50), // concurrent process num
 			ProcessMux:            sync.RWMutex{},
-			Processes:             []*RunningProcess{},
+			Processes:             []*Process{},
+			stopCh:                make(chan struct{}, 0),
 		}
 	})
 }
@@ -80,7 +100,7 @@ func (p *ProcessManager) IsProcessExisted(pid int) bool {
 	return false
 }
 
-// GetAllProcesses get all processes
+// GetAllProcesses 返回所有process的拷贝
 func (p *ProcessManager) GetAllProcesses() []*Process {
 	var pros []*Process
 
@@ -106,6 +126,159 @@ func (p *ProcessManager) GetAllProcesses() []*Process {
 	return pros
 }
 
+func (p *ProcessManager) GetAllRunningProcesses() []*Process {
+	return p.Processes
+}
+
+func (p *ProcessManager) consistProcessByConfiguration() {
+	log.SugarLogger.Infof("[process manager] consist process, check existed processes")
+
+	pcs := configmanager.ConfMgr.Config.InstanceConfig.RuntimeConfiguration.ProcessConfiguration
+	log.SugarLogger.Infof("[process manager] get config : %v", pcs)
+
+	var toBeStartedProcesses []Process
+
+	// get to be started process, do not care about additional running process
+	existedProcesses := ProcessMgr.GetAllProcesses()
+	for _, pc := range pcs {
+		for i := 0; i < pc.ConcurrentExecutions; i++ {
+			findFlag := false
+			findIndex := -1
+
+			findFlag, findIndex = checkExistedProcess(existedProcesses, pc.LaunchPath, pc.Parameters)
+
+			if findFlag {
+				existedProcesses = append(existedProcesses[:findIndex], existedProcesses[findIndex+1:]...)
+			} else {
+				toBeStartedProcesses = append(toBeStartedProcesses, Process{
+					LaunchPath: pc.LaunchPath,
+					Parameters: pc.Parameters,
+				})
+			}
+		}
+	}
+
+	if len(toBeStartedProcesses) == 0 {
+		log.SugarLogger.Infof("[process manager] there is no any process need to be launch")
+		return
+	}
+	log.SugarLogger.Infof("[process manager] such processes %v will be started", toBeStartedProcesses)
+
+	for _, toBeStartedPro := range toBeStartedProcesses {
+		ProcessMgr.AddToBeStartedProcess(toBeStartedPro.LaunchPath, toBeStartedPro.Parameters)
+	}
+}
+
+func (p *ProcessManager) checkExistedProcess(launchPath, parameters string) (bool, int) {
+	for i, pro := range p.Processes {
+		if pro.LaunchPath == launchPath && pro.Parameters == parameters {
+			return true, i
+		}
+	}
+	return false, -1
+}
+
+func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logPath []string) error {
+	// 设置bizPid，并校验是否是合法
+	process := p.InitBizPid(pid)
+	if process == nil {
+		return fmt.Errorf("invalid process")
+	}
+
+	// 上报appgateway注册
+	res, err := registerProcess(process.Pid, process.BizPid)
+	if err != nil {
+		log.SugarLogger.Errorf("[process manager] failed to create process to gateway for %v", err)
+		return fmt.Errorf("failed to add process to gateway")
+	}
+	log.SugarLogger.Infof("[process manager] succeed to register an app process to app gateway")
+
+	// 上报appgateway补充process信息
+	_, err = updateProcess(clientPort, grpcPort, logPath, res.AppProcess.ID)
+
+	// 绑定healtherchecker
+	process.BizPid = pid
+	process.Id = res.AppProcess.ID
+	process.GrpcPort = grpcPort
+	process.ClientPort = clientPort
+	process.LogPath = logPath
+	conn, err := grpc.Dial(fmt.Sprintf("%s:%d", "localhost", process.GrpcPort), grpc.WithInsecure())
+	if err != nil {
+		return fmt.Errorf("failed to create process client for %v", err)
+	}
+
+	cli := processservice.NewProcessGrpcSdkServiceClient(conn)
+	process.Client = cli
+
+	log.SugarLogger.Infof("[process manager] success register process, the pid is %d and "+
+		"bizpid is %d", process.Pid, process.BizPid)
+
+	return nil
+}
+
+// InitBizPid 如果返回为空，代表不是合法的进程
+func (p *ProcessManager) InitBizPid(pid int) *Process {
+	// 判断是否是自己管理的进程
+	for _, process := range p.Processes {
+		if process.Pid == pid {
+			process.BizPid = pid
+			log.SugarLogger.Infof("[process manager] pid %d is auxproxy's child process", pid)
+			return process
+		}
+	}
+
+	// 上面都没有获取到，就通过系统调用查询
+	// 判断是否是自己管理的进程的子进程
+	log.SugarLogger.Infof("[process manager] can not fetch process by pid, try to use parent pid")
+	pro, err := ps.FindProcess(pid)
+	if err != nil {
+		log.SugarLogger.Errorf("[process manager] failed to fetch parent id for %d", pid)
+		return nil
+	}
+	ppid := pro.PPid()
+
+	for _, process := range p.Processes {
+		if process.Pid == ppid {
+			log.SugarLogger.Infof("[process manager] pid %d's parent pid %d is "+
+				"auxproxy's child process", pid, ppid)
+			process.BizPid = pid
+			return process
+		}
+	}
+	return nil
+}
+
+// GetProcess 根据pid或者业务id查询
+func (p *ProcessManager) GetProcess(pid int) *Process {
+	// 判断是否是自己管理的进程或者是自己的bizPid（一般是进程的子进程）
+	for _, process := range p.Processes {
+		if process.Pid == pid || process.BizPid == pid {
+			return process
+		}
+	}
+	return nil
+}
+
+// RemoveProcess 根据pid清理
+func (p *ProcessManager) RemoveProcess(pid int) {
+	idx := -1
+	p.ProcessMux.Lock()
+	for i, pro := range p.Processes {
+		if pro.Pid == pid || pro.BizPid == pid {
+			idx = i
+			break
+		}
+	}
+	if idx == -1 {
+		log.SugarLogger.Errorf("[process manager] remove not exist process %d", pid)
+		return
+	}
+	p.Processes = append(p.Processes[:idx], p.Processes[idx+1:]...)
+	p.ProcessMux.Unlock()
+
+	log.SugarLogger.Infof("[process manager] success remove process %d", pid)
+}
+
 // Work let process manager work
 func (p *ProcessManager) Work() {
 	go p.receiveWaitSig()
@@ -115,78 +288,85 @@ func (p *ProcessManager) Work() {
 	log.SugarLogger.Infof("[process manager] succeed to start process manager")
 }
 
+func (p *ProcessManager) Stop() {
+	close(p.stopCh)
+}
+
 func (p *ProcessManager) work() {
-	ticker := time.NewTicker(p.Interval)
+	processTicker := time.NewTicker(newProcessLaunchInterval)
+	healthCheckTicker := time.NewTicker(processHealthCheckInterval)
 
-	firstChan := make(chan bool, 1)
-	firstChan <- true
+	// 立即执行一次
+	p.consistProcessByConfiguration()
+	p.launchProcess()
 
-	ctx := context.Background()
 	for {
 		select {
-		case <-ctx.Done():
+		case <-p.stopCh:
+			processTicker.Stop()
+			healthCheckTicker.Stop()
+			log.SugarLogger.Infof("[process manager] stop the process manager")
 			return
-		case <-ticker.C:
-		case _, ok := <-firstChan:
-			if !ok {
-				continue
+		case <-processTicker.C:
+			// 先一致性配置
+			p.consistProcessByConfiguration()
+			// 在启动新的进程
+			p.launchProcess()
+		case <-healthCheckTicker.C:
+			for _, process := range p.Processes {
+				// 自管理进程
+				healthCheck(process)
 			}
 		}
-
-		// start new process
-		var newToBeStartedPros []*Process
-		p.ToBeStartedProcessMux.Lock()
-		for _, toBeStartedPro := range p.ToBeStartedProcess {
-			cmd := exec.Command(toBeStartedPro.LaunchPath, strings.Split(toBeStartedPro.Parameters, " ")...)
-
-			cmd.Stdout = os.Stdout
-			cmd.Stderr = os.Stderr
-			err := cmd.Start()
-			if err != nil {
-				log.SugarLogger.Errorf("[process manager] failed to exec command \"%s %s\" for %v",
-					toBeStartedPro.LaunchPath, toBeStartedPro.Parameters, err)
-				newToBeStartedPros = append(newToBeStartedPros, toBeStartedPro)
-				continue
-			}
-
-			go wait(cmd, p)
-
-			p.ProcessMux.Lock()
-			p.Processes = append(p.Processes, &RunningProcess{
-				Pid: cmd.Process.Pid,
-				Process: Process{
-					LaunchPath: toBeStartedPro.LaunchPath,
-					Parameters: toBeStartedPro.Parameters,
-				},
-			})
-			p.ProcessMux.Unlock()
-
-			log.SugarLogger.Infof("[process manager] start process \"%s %s\"",
-				toBeStartedPro.LaunchPath, toBeStartedPro.Parameters)
-		}
-		p.ToBeStartedProcess = newToBeStartedPros
-		p.ToBeStartedProcessMux.Unlock()
 	}
+}
+
+func (p *ProcessManager) launchProcess() {
+	// start new process
+	log.SugarLogger.Infof("[process manager] luanch process")
+	var newToBeStartedPros []*Process
+	p.ToBeStartedProcessMux.Lock()
+	for _, toBeStartedPro := range p.ToBeStartedProcess {
+		cmd := exec.Command(toBeStartedPro.LaunchPath, strings.Split(toBeStartedPro.Parameters, " ")...)
+
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		err := cmd.Start()
+		if err != nil {
+			log.SugarLogger.Errorf("[process manager] failed to exec command \"%s %s\" for %v",
+				toBeStartedPro.LaunchPath, toBeStartedPro.Parameters, err)
+			newToBeStartedPros = append(newToBeStartedPros, toBeStartedPro)
+			continue
+		}
+
+		go wait(cmd, p)
+
+		p.ProcessMux.Lock()
+		p.Processes = append(p.Processes, &Process{
+			Pid:        cmd.Process.Pid,
+			LaunchPath: toBeStartedPro.LaunchPath,
+			Parameters: toBeStartedPro.Parameters,
+		})
+		p.ProcessMux.Unlock()
+
+		log.SugarLogger.Infof("[process manager] start process \"%s %s\"",
+			toBeStartedPro.LaunchPath, toBeStartedPro.Parameters)
+	}
+	p.ToBeStartedProcess = newToBeStartedPros
+	p.ToBeStartedProcessMux.Unlock()
+
+	log.SugarLogger.Infof("[process manager] launch process finish, processes %+v", p.Processes)
 }
 
 func (p *ProcessManager) receiveWaitSig() {
 	for {
+		// 接收到管理进程的退出信号，自动删除进程
+		// 这里不用调用将process设置为Error或者Terminated的操作，这个需要业务处理？？？
 		pid := <-p.WaitChan
 
 		log.SugarLogger.Infof("[process manager] received a process exit signal with pid %d", pid)
 
-		index := -1
-		p.ProcessMux.Lock()
-		for i := range p.Processes {
-			if p.Processes[i].Pid == pid {
-				index = i
-				break
-			}
-		}
-		if index != -1 {
-			p.Processes = append(p.Processes[:index], p.Processes[index+1:]...)
-		}
-		p.ProcessMux.Unlock()
+		p.RemoveProcess(pid)
 	}
 }
 
@@ -196,4 +376,41 @@ func wait(cmd *exec.Cmd, p *ProcessManager) {
 		log.SugarLogger.Errorf("[process manager] cmd wait error for %v", err)
 	}
 	p.WaitChan <- cmd.Process.Pid
+}
+
+func healthCheck(process *Process) {
+	ctx := context.Background()
+	res, err := process.Client.OnHealthCheck(ctx, &processservice.HealthCheckRequest{})
+	if err != nil {
+		// 无响应，打印信息，直接跳过
+		log.SugarLogger.Errorf("[process manager] health checker for process %d failed "+
+			"for %v", process.Pid, err)
+		return
+	}
+	if res.HealthStatus {
+		process.Status = app_process.AppProcessStateActive
+	} else {
+		process.Status = app_process.AppProcessStateError
+	}
+
+	r := &apis.UpdateAppProcessStateRequest{
+		State: process.Status,
+	}
+	_, err = clients.GWClient.UpdateProcessState(process.Id, r)
+	if err != nil {
+		log.SugarLogger.Errorf("[process manager] failed to update process state for %v"+
+			" in health check", err)
+		return
+	}
+
+	log.SugarLogger.Infof("[process manager] suceed to update process state for %v in health check", process.Id)
+}
+
+func checkExistedProcess(processes []*Process, launchPath, parameters string) (bool, int) {
+	for i, pro := range processes {
+		if pro.LaunchPath == launchPath && pro.Parameters == parameters {
+			return true, i
+		}
+	}
+	return false, -1
 }
