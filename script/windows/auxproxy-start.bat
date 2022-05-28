@@ -1,0 +1,1 @@
+"C:\\Program Files\\auxproxy\\auxproxy.exe" -auxproxy-address 0.0.0.0:60001 -grpc-address 0.0.0.0:60002
