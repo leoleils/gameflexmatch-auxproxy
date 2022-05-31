@@ -3,6 +3,7 @@
 package main
 
 import (
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/restorer"
 	"flag"
 	"net"
 	"os"
@@ -74,6 +75,7 @@ func main() {
 	httpserver.Server.Work()
 
 	// 5. let process manager to start process
+	restorer.Work()
 	processmanager.ProcessMgr.Work()
 
 	c := make(chan os.Signal)

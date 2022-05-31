@@ -9,7 +9,7 @@ import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 )
 
-func registerProcess(pid int, bizPid int) (*apis.RegisterAppProcessResponse, error) {
+func registerProcess(pid int, bizPid int, launchPath string, parameters string) (*apis.RegisterAppProcessResponse, error) {
 	cfg := configmanager.ConfMgr.Config.InstanceConfig
 	// 1. register and update app process to gateway
 	registerReq := &apis.RegisterAppProcessRequest{
@@ -26,6 +26,8 @@ func registerProcess(pid int, bizPid int) (*apis.RegisterAppProcessResponse, err
 		NewServerSessionProtectionPolicy:        cfg.ServerSessionProtectionPolicy,
 		ServerSessionProtectionTimeLimitMinutes: cfg.ServerSessionProtectionTimeLimitMinutes,
 		ServerSessionActivationTimeoutSeconds:   cfg.RuntimeConfiguration.ServerSessionActivationTimeoutSeconds,
+		LaunchPath:                              launchPath,
+		Parameters:                              parameters,
 	}
 
 	return clients.GWClient.RegisterProcess(registerReq)

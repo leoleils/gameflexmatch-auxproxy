@@ -4,6 +4,7 @@ package processmanager
 
 import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clean"
 	"context"
 	"fmt"
 	"os"
@@ -33,15 +34,17 @@ type Process struct {
 	Parameters string
 
 	// 运行时信息
-	Pid        int
-	BizPid     int
-	Id         string
-	Ip         string
-	ClientPort int
-	GrpcPort   int
-	Status     string
-	LogPath    []string
-	Client     processservice.ProcessGrpcSdkServiceClient
+	isTakeOver   bool // 是否是接管过来的
+	isRegistered bool // 是否是已注册的，只有已注册的才可以做健康检查
+	Pid          int
+	BizPid       int
+	Id           string
+	Ip           string
+	ClientPort   int
+	GrpcPort     int
+	Status       string
+	LogPath      []string
+	Client       processservice.ProcessGrpcSdkServiceClient
 }
 
 type ProcessManager struct {
@@ -71,6 +74,30 @@ func InitProcessManager() {
 			stopCh:                make(chan struct{}, 0),
 		}
 	})
+}
+
+// TakeOverRunningProcess 接管游离进程
+func (p *ProcessManager) TakeOverRunningProcess(process *Process) error {
+	p.ProcessMux.Lock()
+	defer p.ProcessMux.Unlock()
+
+	process.isTakeOver = true
+	process.isRegistered = true
+
+	p.Processes = append(p.Processes, process)
+	conn, err := grpc.Dial(fmt.Sprintf("%s:%d", "localhost", process.GrpcPort), grpc.WithInsecure())
+	if err != nil {
+		return fmt.Errorf("failed to create process client for %v in take over "+
+			"process %d", err, process.Pid)
+	}
+
+	cli := processservice.NewProcessGrpcSdkServiceClient(conn)
+	process.Client = cli
+
+	log.SugarLogger.Infof("[process manager] success take overprocess, the pid is %d and "+
+		"bizpid is %d", process.Pid, process.BizPid)
+	return nil
+
 }
 
 // AddToBeStartedProcess add a path and parameters to ToBeStartedProcess queue
@@ -170,6 +197,9 @@ func (p *ProcessManager) consistProcessByConfiguration() {
 }
 
 func (p *ProcessManager) checkExistedProcess(launchPath, parameters string) (bool, int) {
+	p.ProcessMux.RLocker()
+	defer p.ProcessMux.RUnlock()
+
 	for i, pro := range p.Processes {
 		if pro.LaunchPath == launchPath && pro.Parameters == parameters {
 			return true, i
@@ -186,7 +216,7 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 	}
 
 	// 上报appgateway注册
-	res, err := registerProcess(process.Pid, process.BizPid)
+	res, err := registerProcess(process.Pid, process.BizPid, process.LaunchPath, process.Parameters)
 	if err != nil {
 		log.SugarLogger.Errorf("[process manager] failed to create process to gateway for %v", err)
 		return fmt.Errorf("failed to add process to gateway")
@@ -196,7 +226,7 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 	// 上报appgateway补充process信息
 	_, err = updateProcess(clientPort, grpcPort, logPath, res.AppProcess.ID)
 
-	// 绑定healtherchecker
+	// 绑定health checker
 	process.BizPid = pid
 	process.Id = res.AppProcess.ID
 	process.GrpcPort = grpcPort
@@ -209,6 +239,7 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 
 	cli := processservice.NewProcessGrpcSdkServiceClient(conn)
 	process.Client = cli
+	process.isRegistered = true
 
 	log.SugarLogger.Infof("[process manager] success register process, the pid is %d and "+
 		"bizpid is %d", process.Pid, process.BizPid)
@@ -313,10 +344,20 @@ func (p *ProcessManager) work() {
 			// 在启动新的进程
 			p.launchProcess()
 		case <-healthCheckTicker.C:
-			for _, process := range p.Processes {
+			// 复制一份避免加锁,可以这样做是因为health check，如果去health check一个已经remove的process
+			// 不会造成任何影响；可以被移除的一定是已经出现退出的进程，对一个退出的进程做health checker没有影响
+			processCopy := make([]*Process, len(p.Processes))
+			copy(processCopy, p.Processes)
+			wg := sync.WaitGroup{}
+			wg.Add(len(p.Processes))
+			for _, process := range processCopy {
 				// 自管理进程
-				healthCheck(process)
+				go func(process *Process) {
+					p.healthCheck(process)
+					wg.Done()
+				}(process)
 			}
+			wg.Wait()
 		}
 	}
 }
@@ -358,15 +399,24 @@ func (p *ProcessManager) launchProcess() {
 	log.SugarLogger.Infof("[process manager] launch process finish, processes %+v", p.Processes)
 }
 
+// 监听自己创建的进程，可以实现进程的快速退出
 func (p *ProcessManager) receiveWaitSig() {
 	for {
-		// 接收到管理进程的退出信号，自动删除进程
-		// 这里不用调用将process设置为Error或者Terminated的操作，这个需要业务处理？？？
+		// 接收到管理进程的退出信号，自动删除进程（快速退出）
 		pid := <-p.WaitChan
 
 		log.SugarLogger.Infof("[process manager] received a process exit signal with pid %d", pid)
-
-		p.RemoveProcess(pid)
+		pro := p.GetProcess(pid)
+		r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
+		_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
+		if err != nil {
+			log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
+		}
+		err = clean.DeleteLogFiles(pro.LogPath)
+		if err != nil {
+			log.SugarLogger.Errorf("[health checker] failed to clean process %v logs for %v", p, err)
+		}
+		p.RemoveProcess(pro.Pid)
 	}
 }
 
@@ -378,13 +428,33 @@ func wait(cmd *exec.Cmd, p *ProcessManager) {
 	p.WaitChan <- cmd.Process.Pid
 }
 
-func healthCheck(process *Process) {
+func (p *ProcessManager) healthCheck(process *Process) {
+	if !process.isRegistered {
+		return
+	}
 	ctx := context.Background()
 	res, err := process.Client.OnHealthCheck(ctx, &processservice.HealthCheckRequest{})
 	if err != nil {
 		// 无响应，打印信息，直接跳过
 		log.SugarLogger.Errorf("[process manager] health checker for process %d failed "+
 			"for %v", process.Pid, err)
+		// 如果是接管的进程，需要做下进程的探测，如果确实是挂掉了，要终止掉
+		if !process.isTakeOver {
+			return
+		}
+		pro, err := ps.FindProcess(process.Pid)
+		if err != nil || pro == nil {
+			r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
+			_, err := clients.GWClient.UpdateProcessState(process.Id, r)
+			if err != nil {
+				log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
+			}
+			err = clean.DeleteLogFiles(process.LogPath)
+			if err != nil {
+				log.SugarLogger.Errorf("[health checker] failed to clean process %v logs for %v", p, err)
+			}
+			p.RemoveProcess(process.Pid)
+		}
 		return
 	}
 	if res.HealthStatus {
