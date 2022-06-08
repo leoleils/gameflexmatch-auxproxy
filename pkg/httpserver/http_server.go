@@ -3,19 +3,21 @@
 package httpserver
 
 import (
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
-	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
+	context2 "context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sync"
+
+	"github.com/beego/beego/v2/server/web"
+	"github.com/beego/beego/v2/server/web/context"
+
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/apis"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/common"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
 	errors2 "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/errors"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/sdk/processservice"
-	context2 "context"
-	"encoding/json"
-	"fmt"
-	"github.com/beego/beego/v2/server/web"
-	"github.com/beego/beego/v2/server/web/context"
-	"net/http"
-	"sync"
 )
 
 type HttpSever struct {
@@ -82,7 +84,7 @@ func StartServerSession(ctx *context.Context) {
 	go func() {
 		ctx2 := context2.Background()
 		joinable := false
-		if ss.ClientSessionCreationPolicy == server_session.ClientSessionCreationPolicyAcceptAll {
+		if ss.ClientSessionCreationPolicy == common.ClientSessionCreationPolicyAcceptAll {
 			joinable = true
 		}
 		gameProperties := cover2GameProperties(ss.SessionProperties)

@@ -3,10 +3,11 @@
 package clean
 
 import (
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 	"os"
 	"path"
 	"strings"
+
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 )
 
 var AbsPathPrefix = "/local/app/"

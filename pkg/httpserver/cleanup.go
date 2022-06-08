@@ -10,10 +10,8 @@ import (
 
 	"github.com/beego/beego/v2/server/web/context"
 
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
-	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
-	client_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
-	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/apis"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/common"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
@@ -53,7 +51,7 @@ func StartCleanUp(ctx *context.Context) {
 		// update all processes state to terminating
 		pros := processmanager.ProcessMgr.GetAllRunningProcesses()
 		for _, pro := range pros {
-			r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminating}
+			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminating}
 
 			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 			if err != nil {
@@ -102,7 +100,7 @@ func handleProcess(pro *processmanager.Process, wg *sync.WaitGroup) {
 	select {
 	case _, _ = <-ctx.Done():
 		// 处理完成所有的server session和client session，设置进程为Terminated（可能已经成功了）
-		r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
+		r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
 		_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 		if err != nil {
 			log.SugarLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.Pid, err)
@@ -125,16 +123,16 @@ func _handlerProcess(process *processmanager.Process, cancelFunc context2.Cancel
 	var wg sync.WaitGroup
 	wg.Add(len(sss))
 	for _, ss := range sss {
-		if ss.State == server_session.AppProcessStateError || ss.State == server_session.ServerSessionStateTerminated {
+		if ss.State == common.AppProcessStateError || ss.State == common.ServerSessionStateTerminated {
 			wg.Done()
 			continue
 		}
 		// 根据 server session的策略，做调用
 		switch ss.ProtectionPolicy {
-		case server_session.ProtectionPolicyNoProtection:
+		case common.ProtectionPolicyNoProtection:
 			go handlerServerSessionForNoProtection(ss.ID, &wg)
 
-		case server_session.ProtectionPolicyTimeLimitProtection:
+		case common.ProtectionPolicyTimeLimitProtection:
 			go handlerServerSessionForTimeLimitProtection(ss.ID, ss.ProtectionTimeLimitMinutes, &wg)
 
 		default:
@@ -190,15 +188,15 @@ func handlerServerSessionForTimeLimitProtection(id string, limitTime int, wg *sy
 			continue
 		}
 
-		if res.ServerSession.State != server_session.ServerSessionStateError && res.ServerSession.
-			State != server_session.ServerSessionStateTerminated {
+		if res.ServerSession.State != common.ServerSessionStateError && res.ServerSession.
+			State != common.ServerSessionStateTerminated {
 			continue
 		}
 
 		isContinue := false
 		for _, cs := range res.ClientSessions {
-			if cs.State != client_session.ClientSessionStateCompleted &&
-				cs.State != client_session.ClientSessionStateTimeout {
+			if cs.State != common.ClientSessionStateCompleted &&
+				cs.State != common.ClientSessionStateTimeout {
 				isContinue = true
 				break
 			}
