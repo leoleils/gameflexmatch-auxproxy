@@ -10,4 +10,4 @@ require (
 	google.golang.org/protobuf v1.26.0
 )
 
-replace codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway => ../application-gateway/
+replace codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway => ../AppGateway/
