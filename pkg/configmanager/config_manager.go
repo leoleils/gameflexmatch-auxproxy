@@ -45,7 +45,8 @@ type ConfigManager struct {
 var ConfMgr *ConfigManager
 
 // InitConfigManager init config manager
-func InitConfigManager(gatewayAddr, auxProxyPortStr, cmdFleetId, scalingGroupId string, interval time.Duration) (retErr error) {
+func InitConfigManager(gatewayAddr, auxProxyPortStr, cmdFleetId, scalingGroupId string,
+	interval time.Duration) (retErr error) {
 	once := sync.Once{}
 	once.Do(func() {
 		// get fleet id
@@ -175,7 +176,8 @@ func (c *ConfigManager) work() {
 func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 	cli := clients.NewHttpsClientWithoutCerts()
 
-	req, err := clients.NewRequest("GET", "http://169.254.169.254/openstack/latest/user_data", map[string][]string{}, nil)
+	req, err := clients.NewRequest("GET", "http://169.254.169.254/openstack/latest/user_data",
+		map[string][]string{}, nil)
 	if err != nil {
 		return "", "", "", err
 	}
@@ -250,4 +252,3 @@ func getPublicIPOrPrivateIP(ipType string) (string, error) {
 
 	return string(buf), nil
 }
-

@@ -3,8 +3,6 @@
 package processmanager
 
 import (
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clean"
 	"context"
 	"fmt"
 	"os"
@@ -18,6 +16,8 @@ import (
 
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
 	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clean"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/sdk/processservice"
@@ -153,8 +153,15 @@ func (p *ProcessManager) GetAllProcesses() []*Process {
 	return pros
 }
 
+// GetAllRunningProcesses 获取全部的运行进程
 func (p *ProcessManager) GetAllRunningProcesses() []*Process {
-	return p.Processes
+	processCopy := make([]*Process, len(p.Processes))
+
+	p.ProcessMux.RLock()
+	copy(processCopy, p.Processes)
+	p.ProcessMux.RUnlock()
+
+	return processCopy
 }
 
 func (p *ProcessManager) consistProcessByConfiguration() {
@@ -208,6 +215,7 @@ func (p *ProcessManager) checkExistedProcess(launchPath, parameters string) (boo
 	return false, -1
 }
 
+// RegisterProcess 业务进程注册
 func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logPath []string) error {
 	// 设置bizPid，并校验是否是合法
 	process := p.InitBizPid(pid)
@@ -292,8 +300,10 @@ func (p *ProcessManager) GetProcess(pid int) *Process {
 
 // RemoveProcess 根据pid清理
 func (p *ProcessManager) RemoveProcess(pid int) {
-	idx := -1
 	p.ProcessMux.Lock()
+	defer p.ProcessMux.Unlock()
+
+	idx := -1
 	for i, pro := range p.Processes {
 		if pro.Pid == pid || pro.BizPid == pid {
 			idx = i
@@ -305,7 +315,6 @@ func (p *ProcessManager) RemoveProcess(pid int) {
 		return
 	}
 	p.Processes = append(p.Processes[:idx], p.Processes[idx+1:]...)
-	p.ProcessMux.Unlock()
 
 	log.SugarLogger.Infof("[process manager] success remove process %d", pid)
 }
@@ -319,6 +328,7 @@ func (p *ProcessManager) Work() {
 	log.SugarLogger.Infof("[process manager] succeed to start process manager")
 }
 
+// Stop 停止processmanager
 func (p *ProcessManager) Stop() {
 	close(p.stopCh)
 }
@@ -347,14 +357,18 @@ func (p *ProcessManager) work() {
 			// 复制一份避免加锁,可以这样做是因为health check，如果去health check一个已经remove的process
 			// 不会造成任何影响；可以被移除的一定是已经出现退出的进程，对一个退出的进程做health checker没有影响
 			processCopy := make([]*Process, len(p.Processes))
+			p.ProcessMux.RLock()
 			copy(processCopy, p.Processes)
+			p.ProcessMux.RUnlock()
+
 			wg := sync.WaitGroup{}
 			wg.Add(len(p.Processes))
 			for _, process := range processCopy {
 				// 自管理进程
 				go func(process *Process) {
+					defer wg.Done()
+
 					p.healthCheck(process)
-					wg.Done()
 				}(process)
 			}
 			wg.Wait()
@@ -402,21 +416,24 @@ func (p *ProcessManager) launchProcess() {
 // 监听自己创建的进程，可以实现进程的快速退出
 func (p *ProcessManager) receiveWaitSig() {
 	for {
-		// 接收到管理进程的退出信号，自动删除进程（快速退出）
-		pid := <-p.WaitChan
-
-		log.SugarLogger.Infof("[process manager] received a process exit signal with pid %d", pid)
-		pro := p.GetProcess(pid)
-		r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
-		_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
-		if err != nil {
-			log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
+		select {
+		case <-p.stopCh:
+			return
+		case pid := <-p.WaitChan:
+			// 接收到管理进程的退出信号，自动删除进程（快速退出）
+			log.SugarLogger.Infof("[process manager] received a process exit signal with pid %d", pid)
+			pro := p.GetProcess(pid)
+			r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
+			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
+			if err != nil {
+				log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
+			}
+			err = clean.DeleteLogFiles(pro.LogPath)
+			if err != nil {
+				log.SugarLogger.Errorf("[health checker] failed to clean process %v logs for %v", p, err)
+			}
+			p.RemoveProcess(pro.Pid)
 		}
-		err = clean.DeleteLogFiles(pro.LogPath)
-		if err != nil {
-			log.SugarLogger.Errorf("[health checker] failed to clean process %v logs for %v", p, err)
-		}
-		p.RemoveProcess(pro.Pid)
 	}
 }
 

@@ -3,7 +3,6 @@
 package main
 
 import (
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/restorer"
 	"flag"
 	"net"
 	"os"
@@ -15,6 +14,7 @@ import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/grpcserver"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/httpserver"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/restorer"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 )
@@ -74,7 +74,7 @@ func main() {
 	httpserver.InitHttpServer(opts.auxProxyAddr)
 	httpserver.Server.Work()
 
-	// 5. let process manager to start process
+	// 6. let process manager to start process
 	restorer.Work()
 	processmanager.ProcessMgr.Work()
 

@@ -84,7 +84,8 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 
 	pro := processmanager.ProcessMgr.GetProcess(pid)
 	if pro == nil {
-		log.SugarLogger.Errorf("[sdk server] unable to read a process before deleting it")
+		log.SugarLogger.Errorf("[sdk server] unable to read process %d from process manager" +
+			" before deleting it", pid)
 		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessEndingError("process no exist")},
 			fmt.Errorf("unable to read a process before deleting it")
 	}

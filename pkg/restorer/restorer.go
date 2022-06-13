@@ -1,17 +1,22 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+
 package restorer
 
 import (
+	"encoding/json"
+	"sync"
+
+	"github.com/mitchellh/go-ps"
+
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
-	"encoding/json"
-	"github.com/mitchellh/go-ps"
-	"sync"
 )
 
+// Work 启动restorer
 func Work() {
 	takeOverAppProcesses()
 }
@@ -65,7 +70,7 @@ func takeOverAppProcesses() {
 	}
 
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(2) // 2种类型的数据
 	// 处理terminating状态的节点
 	// 状态不为terminated的设置状态为terminated
 	go handleNoExistProcesses(tobeTerminate, &wg)
