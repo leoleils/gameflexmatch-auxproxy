@@ -3,22 +3,21 @@
 package grpcserver
 
 import (
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
-	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
-	client_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
-	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/errors"
 	"context"
 	"fmt"
 	"net"
 	"strconv"
 	"sync"
 
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
+	"google.golang.org/grpc"
+
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
+	common "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/errors"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 	auxproxyservice "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/sdk/auxproxy_service"
-	"google.golang.org/grpc"
 )
 
 type GrpcServer struct {
@@ -66,38 +65,11 @@ func (g *GrpcServer) ProcessReady(ctx context.Context, req *auxproxyservice.Proc
 		req.Pid, req.GrpcPort, req.ClientPort)
 
 	pid := int(req.Pid)
+	err := processmanager.ProcessMgr.RegisterProcess(pid, int(req.ClientPort), int(req.GrpcPort), req.LogPathsToUpload)
 
-	res, err := registerProcess(pid)
 	if err != nil {
-		log.SugarLogger.Errorf("[sdk server] failed to create process to gateway for %v", err)
-		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessReadyError(err.Error())},
-			fmt.Errorf("failed to add process to gateway")
-	}
-
-	log.SugarLogger.Infof("[sdk server] succeed to register an app process to app gateway")
-
-	_, err = updateProcess(int(req.ClientPort), int(req.GrpcPort), req.LogPathsToUpload, res.AppProcess.ID)
-	if err != nil {
-		log.SugarLogger.Errorf("[sdk server] failed to update process to gateway for %v", err)
-		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessReadyError(err.Error())},
-			fmt.Errorf("failed to update process to gateway")
-	}
-
-	log.SugarLogger.Infof("[sdk server] succeed to update an app process to app gateway")
-
-	// 2. create process info in health checker
-	err = healthchecker.HChecker.CreateProcess(pid, &healthchecker.Process{
-		PID:        pid,
-		Id:         res.AppProcess.ID,
-		ClientPort: int(req.ClientPort),
-		GrpcPort:   int(req.GrpcPort),
-		Status:     "",
-		LogPath:    req.LogPathsToUpload,
-	})
-	if err != nil {
-		log.SugarLogger.Errorf("[sdk server] failed to create process to health checker for %v", err)
-		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessReadyError(err.Error())},
-			fmt.Errorf("failed to add process to health checker")
+		log.SugarLogger.Errorf("[sdk server] failed to register process %d for %v", pid, err)
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessReadyError(err.Error())}, err
 	}
 
 	return &auxproxyservice.AuxProxyResponse{}, nil
@@ -110,18 +82,19 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 
 	log.SugarLogger.Infof("[sdk server] succeed to get a process ending signal from pid %d", pid)
 
-	pro, err := healthchecker.HChecker.ReadProcess(pid)
-	if err != nil {
-		log.SugarLogger.Errorf("[sdk server] failed to read a process before deleting it for %v", err)
-		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessEndingError(err.Error())},
-			fmt.Errorf("failed to read a process before deleting process from health checker")
+	pro := processmanager.ProcessMgr.GetProcess(pid)
+	if pro == nil {
+		log.SugarLogger.Errorf("[sdk server] unable to read process %d from process manager" +
+			" before deleting it", pid)
+		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessEndingError("process no exist")},
+			fmt.Errorf("unable to read a process before deleting it")
 	}
 
 	// 1. set app process terminated to gateway
 	r := &apis.UpdateAppProcessStateRequest{
-		State: app_process.AppProcessStateTerminated,
+		State: common.AppProcessStateTerminated,
 	}
-	_, err = clients.GWClient.UpdateProcessState(pro.Id, r)
+	_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 	if err != nil {
 		log.SugarLogger.Errorf("[sdk server] failed to delete process to gateway for %v", err)
 		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessEndingError(err.Error())},
@@ -130,13 +103,8 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 
 	log.SugarLogger.Infof("[sdk server] succeed to set an app process %s to terminated to app gateway", pro.Id)
 
-	// 2. delete process info in health checker
-	err = healthchecker.HChecker.DeleteProcess(pid)
-	if err != nil {
-		log.SugarLogger.Errorf("[sdk server] failed to delete process from health checker for %v", err)
-		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessEndingError(err.Error())},
-			fmt.Errorf("failed to delete process from health checker")
-	}
+	// 2. delete process
+	processmanager.ProcessMgr.RemoveProcess(pid)
 
 	return &auxproxyservice.AuxProxyResponse{}, nil
 }
@@ -148,7 +116,7 @@ func (g *GrpcServer) ActivateServerSession(ctx context.Context,
 	log.SugarLogger.Infof("[sdk server] grpc sever receive ActivateGameServerSession")
 	// active server session to gateway
 	r := &apis.UpdateServerSessionStateRequest{
-		State:       server_session.ServerSessionStateActive,
+		State:       common.ServerSessionStateActive,
 		StateReason: "process server session ready",
 	}
 
@@ -171,7 +139,7 @@ func (g *GrpcServer) TerminateServerSession(ctx context.Context,
 
 	// termintate server session to gateway
 	r := &apis.UpdateServerSessionStateRequest{
-		State:       server_session.ServerSessionStateTerminated,
+		State:       common.ServerSessionStateTerminated,
 		StateReason: "process terminate the server session",
 	}
 	_, err := clients.GWClient.UpdateServerSessionState(req.GetServerSessionId(), r)
@@ -191,7 +159,7 @@ func (g *GrpcServer) TerminateServerSession(ctx context.Context,
 func (g *GrpcServer) AcceptClientSession(ctx context.Context,
 	req *auxproxyservice.AcceptClientSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
 	r := &apis.UpdateClientSessionRequestForAuxProxy{
-		State: client_session.ClientSessionStateConnected,
+		State: common.ClientSessionStateConnected,
 	}
 
 	_, err := clients.GWClient.UpdateClientSessionState(req.GetClientSessionId(), r)
@@ -211,7 +179,7 @@ func (g *GrpcServer) RemoveClientSession(ctx context.Context,
 	req *auxproxyservice.RemoveClientSessionRequest) (*auxproxyservice.AuxProxyResponse, error) {
 	// complete client session to gateway
 	r := &apis.UpdateClientSessionRequestForAuxProxy{
-		State: client_session.ClientSessionStateCompleted,
+		State: common.ClientSessionStateCompleted,
 	}
 
 	_, err := clients.GWClient.UpdateClientSessionState(req.GetClientSessionId(), r)

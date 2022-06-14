@@ -5,7 +5,7 @@ package httpserver
 import (
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
 	server_session "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
 	errors2 "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/errors"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/sdk/processservice"
@@ -70,11 +70,11 @@ func StartServerSession(ctx *context.Context) {
 		return
 	}
 
-	process, err := healthchecker.HChecker.ReadProcess(ss.PID)
-	if err != nil {
-		log.SugarLogger.Errorf("[http server] fetch process id %d from health checker fail for %v", ss.PID, err)
+	process := processmanager.ProcessMgr.GetProcess(ss.PID)
+	if process == nil {
+		log.SugarLogger.Errorf("[http server] process manager do not exist process id %d", ss.PID)
 		errResp := errors2.NewStartServerSessionError(
-			fmt.Sprintf("fetch process id %d from health checker fail for %v", ss.PID, err),
+			fmt.Sprintf(" process manager do not exist process id %d", ss.PID),
 			http.StatusInternalServerError)
 		Response(ctx, errResp.HttpCode, errResp)
 		return
@@ -99,7 +99,8 @@ func StartServerSession(ctx *context.Context) {
 				SessionData:       ss.SessionData,
 			},
 		}
-		log.SugarLogger.Infof("[http server] fetch process %d start call on start game server session", process.PID)
+		log.SugarLogger.Infof("[http server] fetch process %d start call on start game "+
+			"server session", process.Pid)
 		_, err = process.Client.OnStartServerSession(ctx2, req)
 		if err != nil {
 			log.SugarLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)

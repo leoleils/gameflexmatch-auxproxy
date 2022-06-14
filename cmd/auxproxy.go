@@ -12,9 +12,9 @@ import (
 
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/grpcserver"
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/healthchecker"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/httpserver"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/restorer"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 )
@@ -42,7 +42,7 @@ func main() {
 	flag.Parse()
 
 	// 1. init process manager
-	processmanager.InitProcessManager(60 * time.Second) // default process check interval
+	processmanager.InitProcessManager()
 
 	// 2. init config manager
 	_, p, err := net.SplitHostPort(opts.auxProxyAddr)
@@ -74,11 +74,8 @@ func main() {
 	httpserver.InitHttpServer(opts.auxProxyAddr)
 	httpserver.Server.Work()
 
-	// 6. init and start health checker
-	healthchecker.InitHealthChecker(30 * time.Second) // default health check interval
-	healthchecker.HChecker.Work()
-
-	// 5. let process manager to start process
+	// 6. let process manager to start process
+	restorer.Work()
 	processmanager.ProcessMgr.Work()
 
 	c := make(chan os.Signal)

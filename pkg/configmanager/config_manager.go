@@ -3,8 +3,6 @@
 package configmanager
 
 import (
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 )
@@ -46,7 +45,8 @@ type ConfigManager struct {
 var ConfMgr *ConfigManager
 
 // InitConfigManager init config manager
-func InitConfigManager(gatewayAddr, auxProxyPortStr, cmdFleetId, scalingGroupId string, interval time.Duration) (retErr error) {
+func InitConfigManager(gatewayAddr, auxProxyPortStr, cmdFleetId, scalingGroupId string,
+	interval time.Duration) (retErr error) {
 	once := sync.Once{}
 	once.Do(func() {
 		// get fleet id
@@ -169,16 +169,15 @@ func (c *ConfigManager) work() {
 			c.ConfigGetChan <- true
 		})
 
-		log.SugarLogger.Infof("[config manager] has config %v", c)
-
-		addToBeStartedProcessesToProcessManager(c.Config.InstanceConfig.RuntimeConfiguration.ProcessConfiguration)
+		log.SugarLogger.Infof("[config manager] has config %+v", c)
 	}
 }
 
 func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 	cli := clients.NewHttpsClientWithoutCerts()
 
-	req, err := clients.NewRequest("GET", "http://169.254.169.254/openstack/latest/user_data", map[string][]string{}, nil)
+	req, err := clients.NewRequest("GET", "http://169.254.169.254/openstack/latest/user_data",
+		map[string][]string{}, nil)
 	if err != nil {
 		return "", "", "", err
 	}
@@ -252,48 +251,4 @@ func getPublicIPOrPrivateIP(ipType string) (string, error) {
 	}
 
 	return string(buf), nil
-}
-
-func addToBeStartedProcessesToProcessManager(pcs []apis.ProcessConfiguration) {
-	var toBeStartedProcesses []processmanager.Process
-
-	log.SugarLogger.Infof("[config manager] check existed processes")
-
-	// get to be started process, do not care about additional running process
-	existedProcesses := processmanager.ProcessMgr.GetAllProcesses()
-	newExistedProcesses := existedProcesses[:]
-	for _, pc := range pcs {
-		for i := 0; i < pc.ConcurrentExecutions; i++ {
-			findFlag := false
-			findIndex := -1
-
-			findFlag, findIndex = checkExistedProcess(newExistedProcesses, pc.LaunchPath, pc.Parameters)
-
-			if findFlag {
-				newExistedProcesses = append(newExistedProcesses[:findIndex], newExistedProcesses[findIndex+1:]...)
-			} else {
-				toBeStartedProcesses = append(toBeStartedProcesses, processmanager.Process{
-					LaunchPath: pc.LaunchPath,
-					Parameters: pc.Parameters,
-				})
-			}
-		}
-	}
-
-	log.SugarLogger.Infof("[config manager] such processes %v will be started", toBeStartedProcesses)
-
-	for _, toBeStartedPro := range toBeStartedProcesses {
-		processmanager.ProcessMgr.AddToBeStartedProcess(toBeStartedPro.LaunchPath, toBeStartedPro.Parameters)
-	}
-}
-
-func checkExistedProcess(newExistedProcesses []*processmanager.Process, LaunchPath, Parameters string) (bool, int) {
-	for i, existedPro := range newExistedProcesses {
-		log.SugarLogger.Infof("[config manager] compare pc %s %s with existed pc %s %s",
-			LaunchPath, Parameters, existedPro.LaunchPath, existedPro.Parameters)
-		if existedPro.LaunchPath == LaunchPath && existedPro.Parameters == Parameters {
-			return true, i
-		}
-	}
-	return false, -1
 }
