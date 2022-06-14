@@ -14,8 +14,8 @@ import (
 	"github.com/mitchellh/go-ps"
 	"google.golang.org/grpc"
 
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
-	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/apis"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/common"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clean"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
@@ -423,7 +423,7 @@ func (p *ProcessManager) receiveWaitSig() {
 			// 接收到管理进程的退出信号，自动删除进程（快速退出）
 			log.SugarLogger.Infof("[process manager] received a process exit signal with pid %d", pid)
 			pro := p.GetProcess(pid)
-			r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
+			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
 			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 			if err != nil {
 				log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
@@ -461,7 +461,7 @@ func (p *ProcessManager) healthCheck(process *Process) {
 		}
 		pro, err := ps.FindProcess(process.Pid)
 		if err != nil || pro == nil {
-			r := &apis.UpdateAppProcessStateRequest{State: app_process.AppProcessStateTerminated}
+			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
 			_, err := clients.GWClient.UpdateProcessState(process.Id, r)
 			if err != nil {
 				log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
@@ -475,9 +475,9 @@ func (p *ProcessManager) healthCheck(process *Process) {
 		return
 	}
 	if res.HealthStatus {
-		process.Status = app_process.AppProcessStateActive
+		process.Status = common.AppProcessStateActive
 	} else {
-		process.Status = app_process.AppProcessStateError
+		process.Status = common.AppProcessStateError
 	}
 
 	r := &apis.UpdateAppProcessStateRequest{

@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/utils/log"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/log"
 )
 
 // NewHttpsClientWithoutCerts new http client without certificates

@@ -11,8 +11,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
-	common "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/apis"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/common"
+
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/processmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/errors"
@@ -84,7 +85,7 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 
 	pro := processmanager.ProcessMgr.GetProcess(pid)
 	if pro == nil {
-		log.SugarLogger.Errorf("[sdk server] unable to read process %d from process manager" +
+		log.SugarLogger.Errorf("[sdk server] unable to read process %d from process manager"+
 			" before deleting it", pid)
 		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessEndingError("process no exist")},
 			fmt.Errorf("unable to read a process before deleting it")

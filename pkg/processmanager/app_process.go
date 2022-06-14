@@ -3,8 +3,8 @@
 package processmanager
 
 import (
-	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/apis"
-	app_process "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/application-gateway/pkg/common"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/apis"
+	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/common"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/clients"
 )
@@ -38,7 +38,7 @@ func updateProcess(clientPort, grpcPort int, logPath []string, id string) (*apis
 		ClientPort: clientPort,
 		GrpcPort:   grpcPort,
 		LogPath:    logPath,
-		State:      app_process.AppProcessStateActive,
+		State:      common.AppProcessStateActive,
 	}
 
 	return clients.GWClient.UpdateProcess(id, updateReq)
