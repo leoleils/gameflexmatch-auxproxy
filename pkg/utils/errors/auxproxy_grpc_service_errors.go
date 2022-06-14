@@ -2,7 +2,7 @@
 
 package errors
 
-import auxproxyservice "codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy/pkg/utils/sdk/auxproxy_service"
+import auxproxyservice "codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/sdk/auxproxy_service"
 
 // NewProcessReadyError 上报进程可用的错误
 func NewProcessReadyError(message string) *auxproxyservice.Error {

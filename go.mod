@@ -1,4 +1,4 @@
-module codehub-g.huawei.com/CTO_Technical_Innovation/Edge/nanto/auxproxy
+module codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy
 
 go 1.16
 
