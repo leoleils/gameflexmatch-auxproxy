@@ -1,0 +1,24 @@
+version: 1.0
+name: SCASE-AuxProxy
+language: go
+
+
+#  构建工具
+dependencies:
+  base:
+    go: 1.16.3
+
+#  构建机器
+machine:
+  standard:
+    x86_euler2.9:
+      - default
+
+#  构建脚本
+scripts:
+  - sh build/fuxi_build.sh
+
+##  构建产物
+artifacts:
+  package:
+    - auxproxy.tar.gz
