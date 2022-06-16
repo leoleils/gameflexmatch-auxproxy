@@ -26,6 +26,7 @@ import (
 const (
 	newProcessLaunchInterval   = 50 * time.Second
 	processHealthCheckInterval = 30 * time.Second
+	maxLevel                   = 3
 )
 
 type Process struct {
@@ -268,22 +269,30 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 
 	// 上面都没有获取到，就通过系统调用查询
 	// 判断是否是自己管理的进程的子进程
-	log.SugarLogger.Infof("[process manager] can not fetch process by pid, try to use parent pid")
-	pro, err := ps.FindProcess(pid)
-	if err != nil {
-		log.SugarLogger.Errorf("[process manager] failed to fetch parent id for %d", pid)
-		return nil
-	}
-	ppid := pro.PPid()
-
-	for _, process := range p.Processes {
-		if process.Pid == ppid {
-			log.SugarLogger.Infof("[process manager] pid %d's parent pid %d is "+
-				"auxproxy's child process", pid, ppid)
-			process.BizPid = pid
-			return process
+	log.SugarLogger.Infof("[process manager] can not fetch process by pid %d, try to use parent pid", pid)
+	curPid := pid
+	// 为了避免父子进程关系过深，先设置最多可以三层
+	for i := 0; i < maxLevel; i++ {
+		pro, err := ps.FindProcess(curPid)
+		if err != nil {
+			log.SugarLogger.Errorf("[process manager] failed to fetch parent id for %d", pid)
+			return nil
 		}
+		ppid := pro.PPid()
+
+		for _, process := range p.Processes {
+			if process.Pid == ppid {
+				log.SugarLogger.Infof("[process manager] pid %d's parent pid %d is "+
+					"auxproxy's child process", pid, ppid)
+				process.BizPid = pid
+				return process
+			}
+		}
+		curPid = ppid
 	}
+
+	log.SugarLogger.Infof("[process manager] can not fetch process or parent process by pid %d," +
+		"the process is invalid", pid)
 	return nil
 }
 
