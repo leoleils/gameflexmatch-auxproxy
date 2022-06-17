@@ -243,10 +243,22 @@ func (g *GrpcServer) DescribeClientSessions(ctx context.Context,
 		return nil, err
 	}
 
-	clientSessionType, err := clients.GWClient.ListClientSessions(serverSessionID, "CREATED_AT%3Adesc", nextToken,
+	filterClientSessions(serverSessionID, playerSessionID, playerID, playerSessionStatusFilter,
+		nextToken, limitNum, &css)
+
+	ans.ClientSessions = css
+	ans.NextToken = req.NextToken
+
+	return ans, nil
+}
+
+func filterClientSessions(ssID, psID, playerID, psStatusFilter string,
+	nextToken int, limitNum int32, css *[]*auxproxyservice.ClientSession) {
+	clientSessionType, err := clients.GWClient.ListClientSessions(ssID, "CREATED_AT%3Adesc", nextToken,
 		int(limitNum))
 	if err != nil {
 		log.SugarLogger.Infof("[sdk server] can not find client sessions ")
+		return
 	}
 	for _, cs := range clientSessionType.ClientSessions {
 		play := auxproxyservice.ClientSession{}
@@ -258,45 +270,39 @@ func (g *GrpcServer) DescribeClientSessions(ctx context.Context,
 		play.ClientData = cs.ClientData
 		play.Status = cs.State
 		play.ServerSessionId = cs.ServerSessionID
-		css = append(css, &play)
+		*css = append(*css, &play)
 	}
 
 	// 基于playerSessionID进行筛选
-	if playerSessionID != "" {
+	if psID != "" {
 		var cssPlayerSessionID []*auxproxyservice.ClientSession
-		for _, playerSessionMember := range css {
-			if playerSessionMember.ClientSessionId == playerSessionID {
+		for _, playerSessionMember := range *css {
+			if playerSessionMember.ClientSessionId == psID {
 				cssPlayerSessionID = append(cssPlayerSessionID, playerSessionMember)
 			}
 		}
-		css = cssPlayerSessionID
+		*css = cssPlayerSessionID
 	}
 
 	// 基于playerID进行筛选
-
 	if playerID != "" {
 		var cssPlayerID []*auxproxyservice.ClientSession
-		for _, playerSessionMember := range css {
+		for _, playerSessionMember := range *css {
 			if playerSessionMember.ClientId == playerID {
 				cssPlayerID = append(cssPlayerID, playerSessionMember)
 			}
 		}
-		css = cssPlayerID
+		*css = cssPlayerID
 	}
 
 	// 基于playerSessionStatusFilter进行筛选
-	if playerSessionStatusFilter != "" {
+	if psStatusFilter != "" {
 		var cssPlayerSessionStatusFilter []*auxproxyservice.ClientSession
-		for _, playerSessionMember := range css {
-			if playerSessionMember.Status == playerSessionStatusFilter {
+		for _, playerSessionMember := range *css {
+			if playerSessionMember.Status == psStatusFilter {
 				cssPlayerSessionStatusFilter = append(cssPlayerSessionStatusFilter, playerSessionMember)
 			}
 		}
-		css = cssPlayerSessionStatusFilter
+		*css = cssPlayerSessionStatusFilter
 	}
-
-	ans.ClientSessions = css
-	ans.NextToken = req.NextToken
-
-	return ans, nil
 }

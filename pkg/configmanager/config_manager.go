@@ -67,27 +67,11 @@ func InitConfigManager(gatewayAddr, auxProxyPortStr, cmdFleetId, scalingGroupId 
 			sgID = scalingGroupId
 		}
 
-		// get instance id
-		instanceID, err := getInstanceID()
+		instanceID, publicIP, privateIP, err := parseParam()
 		if err != nil {
-			retErr = fmt.Errorf("[config manager] failed to get instance id for %v", err)
+			retErr = err
 			return
 		}
-
-		// get public ip
-		publicIP, err := getPublicIPOrPrivateIP(publicIPType)
-		if err != nil {
-			retErr = fmt.Errorf("[config manager] failed to get public ip for %v", err)
-			return
-		}
-
-		// get private ip
-		privateIP, err := getPublicIPOrPrivateIP(privateIPType)
-		if err != nil {
-			retErr = fmt.Errorf("[config manager] failed to get private ip for %v", err)
-			return
-		}
-
 		auxProxyPort, err := strconv.Atoi(auxProxyPortStr)
 		if err != nil {
 			retErr = fmt.Errorf("[config manager] failed to convert auxproxy port to int for %v", err)
@@ -116,6 +100,27 @@ func InitConfigManager(gatewayAddr, auxProxyPortStr, cmdFleetId, scalingGroupId 
 	return
 }
 
+func parseParam() (string, string, string, error) {
+	// get instance id
+	instanceID, err := getInstanceID()
+	if err != nil {
+		return "", "", "", fmt.Errorf("[config manager] failed to get instance id for %v", err)
+	}
+
+	// get public ip
+	publicIP, err := getPublicIPOrPrivateIP(publicIPType)
+	if err != nil {
+		return "", "", "", fmt.Errorf("[config manager] failed to get public ip for %v", err)
+	}
+
+	// get private ip
+	privateIP, err := getPublicIPOrPrivateIP(privateIPType)
+	if err != nil {
+		return "", "", "", fmt.Errorf("[config manager] failed to get private ip for %v", err)
+	}
+	return instanceID, publicIP, privateIP, nil
+}
+
 // Stop stops config work
 func (c *ConfigManager) Stop() {
 	c.StopChan <- 1
@@ -129,48 +134,45 @@ func (c *ConfigManager) Work() {
 func (c *ConfigManager) work() {
 	ticker := time.NewTicker(c.Interval)
 
-	firstChan := make(chan bool, 1)
-	firstChan <- true
-
-	once := sync.Once{}
+	c.fetchConfiguration()
+	c.ConfigGetChan <- true
 
 	for {
 		select {
 		case <-ticker.C:
-		case <-firstChan:
+			c.fetchConfiguration()
 		case <-c.StopChan:
 			log.SugarLogger.Infof("[config manager] get config stopped")
 			return
 		}
-		log.SugarLogger.Infof("[config manager] time to check configuration (every %v)", c.Interval)
-		req, err := clients.NewRequest("GET", c.RuntimeConfigurationQueryPath, map[string][]string{}, nil)
-		if err != nil {
-			log.SugarLogger.Errorf("[config manager] failed to get runtime config for %v", err)
-			continue
-		}
-
-		code, buf, _, err := clients.DoRequest(c.HttpClient, req)
-		if err != nil || code != http.StatusOK {
-			log.SugarLogger.Errorf("[config manager] failed to get runtime config status code %d error %v",
-				code, err)
-			continue
-		}
-
-		var rtcResp apis.ShowInstanceConfigurationResponse
-		err = json.Unmarshal(buf, &rtcResp)
-		if err != nil {
-			log.SugarLogger.Errorf("[config manager] failed to unmarshal runtime config for %v", err)
-			continue
-		}
-
-		c.Config.InstanceConfig = rtcResp.InstanceConfiguration
-
-		once.Do(func() {
-			c.ConfigGetChan <- true
-		})
-
-		log.SugarLogger.Infof("[config manager] has config %+v", c)
 	}
+}
+
+func (c *ConfigManager) fetchConfiguration() {
+	log.SugarLogger.Infof("[config manager] time to check configuration (every %v)", c.Interval)
+	req, err := clients.NewRequest("GET", c.RuntimeConfigurationQueryPath, map[string][]string{}, nil)
+	if err != nil {
+		log.SugarLogger.Errorf("[config manager] failed to get runtime config for %v", err)
+		return
+	}
+
+	code, buf, _, err := clients.DoRequest(c.HttpClient, req)
+	if err != nil || code != http.StatusOK {
+		log.SugarLogger.Errorf("[config manager] failed to get runtime config status code %d error %v",
+			code, err)
+		return
+	}
+
+	var rtcResp apis.ShowInstanceConfigurationResponse
+	err = json.Unmarshal(buf, &rtcResp)
+	if err != nil {
+		log.SugarLogger.Errorf("[config manager] failed to unmarshal runtime config for %v", err)
+		return
+	}
+
+	c.Config.InstanceConfig = rtcResp.InstanceConfiguration
+
+	log.SugarLogger.Infof("[config manager] has config %+v", c)
 }
 
 func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
