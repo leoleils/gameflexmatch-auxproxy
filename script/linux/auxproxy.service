@@ -3,8 +3,8 @@ Description=auxproxy.service
 
 [Service]
 Type=simple
-User=root
-Group=root
+User=scase
+Group=scase
 ExecStart=/etc/auxproxy/auxproxy-start.sh
 ExecStop=/etc/auxproxy/auxproxy-cleanup.sh
 Restart=always
