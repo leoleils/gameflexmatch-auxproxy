@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/config"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
@@ -45,8 +46,7 @@ type ConfigManager struct {
 var ConfMgr *ConfigManager
 
 // InitConfigManager init config manager
-func InitConfigManager(gatewayAddr, auxProxyPortStr, cmdFleetId, scalingGroupId string,
-	interval time.Duration) (retErr error) {
+func InitConfigManager(interval time.Duration) (retErr error) {
 	once := sync.Once{}
 	once.Do(func() {
 		// get fleet id
@@ -55,16 +55,16 @@ func InitConfigManager(gatewayAddr, auxProxyPortStr, cmdFleetId, scalingGroupId 
 			retErr = fmt.Errorf("[config manager] failed to get fleet id, gateway address, sg id for %v", err)
 			return
 		}
-		if gatewayAddr != "" {
-			gwAddr = gatewayAddr
+		if config.Opts.GatewayAddr != "" {
+			gwAddr = config.Opts.GatewayAddr
 		}
 
-		if cmdFleetId != "" {
-			fleetID = cmdFleetId
+		if config.Opts.CmdFleetId != "" {
+			fleetID = config.Opts.CmdFleetId
 		}
 
-		if scalingGroupId != "" {
-			sgID = scalingGroupId
+		if config.Opts.ScalingGroupId != "" {
+			sgID = config.Opts.ScalingGroupId
 		}
 
 		instanceID, publicIP, privateIP, err := parseParam()
@@ -72,7 +72,7 @@ func InitConfigManager(gatewayAddr, auxProxyPortStr, cmdFleetId, scalingGroupId 
 			retErr = err
 			return
 		}
-		auxProxyPort, err := strconv.Atoi(auxProxyPortStr)
+		auxProxyPort, err := strconv.Atoi(config.Opts.AuxProxyAddr)
 		if err != nil {
 			retErr = fmt.Errorf("[config manager] failed to convert auxproxy port to int for %v", err)
 			return
@@ -178,7 +178,8 @@ func (c *ConfigManager) fetchConfiguration() {
 func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 	cli := clients.NewHttpsClientWithoutCerts()
 
-	req, err := clients.NewRequest("GET", "http://169.254.169.254/openstack/latest/user_data",
+	req, err := clients.NewRequest("GET",
+		fmt.Sprintf("%s/openstack/latest/user_data", config.Opts.CloudPlatformAddr),
 		map[string][]string{}, nil)
 	if err != nil {
 		return "", "", "", err
@@ -206,7 +207,9 @@ func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 func getInstanceID() (string, error) {
 	cli := clients.NewHttpsClientWithoutCerts()
 
-	req, err := clients.NewRequest("GET", "http://169.254.169.254/openstack/latest/meta_data.json", map[string][]string{}, nil)
+	req, err := clients.NewRequest("GET",
+		fmt.Sprintf("%s/openstack/latest/meta_data.json", config.Opts.CloudPlatformAddr),
+		map[string][]string{}, nil)
 	if err != nil {
 		return "", err
 	}
@@ -235,9 +238,9 @@ func getPublicIPOrPrivateIP(ipType string) (string, error) {
 
 	switch ipType {
 	case publicIPType:
-		url = fmt.Sprintf("http://169.254.169.254/latest/meta-data/%s", "public-ipv4")
+		url = fmt.Sprintf("%s/latest/meta-data/%s", config.Opts.CloudPlatformAddr, "public-ipv4")
 	case privateIPType:
-		url = fmt.Sprintf("http://169.254.169.254/latest/meta-data/%s", "local-ipv4")
+		url = fmt.Sprintf("%s/latest/meta-data/%s", config.Opts.CloudPlatformAddr, "local-ipv4")
 	default:
 		return "", fmt.Errorf("error ip type")
 	}
