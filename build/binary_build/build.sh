@@ -3,7 +3,7 @@
 cur_dir=`pwd`
 root_dir=${cur_dir}/../../
 export GO111MODULE=on
-export GOPROXY=http://cmc.centralrepo.rnd.huawei.com/cbu-go,direct
+export GOPROXY=https://cmc.centralrepo.rnd.huawei.com/cbu-go,direct
 export GONOSUMDB=*
 export GOSUMDB=off
 
