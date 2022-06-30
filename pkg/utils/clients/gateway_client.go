@@ -56,10 +56,14 @@ func (g *GatewayClient) RegisterProcess(r *apis.RegisterAppProcessRequest) (*api
 	}
 
 	code, buf, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
-		log.SugarLogger.Errorf("[gateway client] failed to do register app process request, status code %d error %v",
-			code, err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to do register app process request, error %v", err)
 		return nil, err
+	}
+	if code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do register app process request, "+
+			"status code is %d", code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 
 	var res apis.RegisterAppProcessResponse
@@ -88,10 +92,14 @@ func (g *GatewayClient) UpdateProcess(id string, r *apis.UpdateAppProcessRequest
 	}
 
 	code, _, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusNoContent {
-		log.SugarLogger.Errorf("[gateway client] failed to do update app process request, status code %d error %v",
-			code, err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to do update app process request, error %v", err)
 		return nil, err
+	}
+	if code != http.StatusNoContent {
+		log.SugarLogger.Errorf("[gateway client] failed to do update app process request, "+
+			"status code is %d", code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusNoContent, code)
 	}
 
 	return nil, nil
@@ -116,10 +124,14 @@ func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessSt
 	}
 
 	code, _, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusNoContent {
-		log.SugarLogger.Errorf("[gateway client] failed to do update app process request, status code %d error %v",
-			code, err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to do update app process state request, error %v", err)
 		return nil, err
+	}
+	if code != http.StatusNoContent {
+		log.SugarLogger.Errorf("[gateway client] failed to do update app process request state, "+
+			"status code is %d", code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusNoContent, code)
 	}
 
 	return nil, nil
@@ -137,10 +149,14 @@ func (g *GatewayClient) DeleteProcess(id string) error {
 	}
 
 	code, _, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
-		log.SugarLogger.Errorf("[gateway client] failed to do delete app process request, status code %d error %v",
-			code, err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to do delete app process request, error %v", err)
 		return err
+	}
+	if code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do delete app process request, "+
+			"status code is %d", code)
+		return fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 
 	return nil
@@ -158,10 +174,14 @@ func (g *GatewayClient) ListProcesses(instanceID string) (*apis.ListAppProcesses
 	}
 
 	code, buf, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
-		log.SugarLogger.Errorf("[gateway client] failed to do list app process request, status code %d error %v",
-			code, err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to do list app process request, error %v", err)
 		return nil, err
+	}
+	if code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do list app process request, "+
+			"status code is %d", code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 
 	var res apis.ListAppProcessesResponse
@@ -191,10 +211,14 @@ func (g *GatewayClient) UpdateClientSessionCreatePolicy(id string, r *apis.Updat
 		return nil, err
 	}
 	code, _, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusNoContent {
-		log.SugarLogger.Errorf("[gateway client] failed to do update server session request, status code %d error %v",
-			code, err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to do update server session request, error %v", err)
 		return nil, err
+	}
+	if code != http.StatusNoContent {
+		log.SugarLogger.Errorf("[gateway client] failed to do update server session request, status code is "+
+			"%d", code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusNoContent, code)
 	}
 
 	return nil, nil
@@ -210,10 +234,15 @@ func (g *GatewayClient) GetServerSessionByID(id string) (*apis.UpdateServerSessi
 	}
 
 	code, buf, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
-		log.SugarLogger.Errorf("[gateway client] failed to do get server session for %v", err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to do get server session, error %v", err)
 		return nil, err
 	}
+	if code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do get server session, status code is %d", code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
+	}
+
 	var res apis.UpdateServerSessionResponse
 	err = json.Unmarshal(buf, &res)
 	if err != nil {
@@ -242,10 +271,15 @@ func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServer
 	}
 
 	code, _, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusNoContent {
-		log.SugarLogger.Errorf("[gateway client] failed to do update server session request, status code %d error %v",
-			code, err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to do update server session state request, "+
+			"error %v", err)
 		return nil, err
+	}
+	if code != http.StatusNoContent {
+		log.SugarLogger.Errorf("[gateway client] failed to do update server session state request,"+
+			"status code is %d", code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusNoContent, code)
 	}
 
 	return nil, nil
@@ -262,10 +296,17 @@ func (g *GatewayClient) ListClientSessions(ssID, sort string, offset, limit int)
 		return nil, err
 	}
 	code, buf, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
-		log.SugarLogger.Errorf("[gateway client] failed to do list "+
-			"client session request, status code %d err %v", code, err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to do list client session request, "+
+			"error %v", err)
+		return nil, err
 	}
+	if code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do list client session request,"+
+			"status code is %d", code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
+	}
+
 	var res apis.ListClientSessionResponse
 	err = json.Unmarshal(buf, &res)
 	if err != nil {
@@ -293,10 +334,15 @@ func (g *GatewayClient) UpdateClientSessionState(id string,
 	}
 
 	code, _, _, err := DoRequest(g.Cli, req)
-	if err != nil || (code != http.StatusOK && code != http.StatusNoContent) {
-		log.SugarLogger.Errorf("[gateway clieny] failed to do update client session request, "+
-			"status coe %d error %v", code, err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to do update client session state request, "+
+			"error %v", err)
 		return nil, err
+	}
+	if code != http.StatusNoContent {
+		log.SugarLogger.Errorf("[gateway client] failed to do update client session state request,"+
+			"status code is %d", code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusNoContent, code)
 	}
 
 	return nil, nil
@@ -313,10 +359,15 @@ func (g *GatewayClient) ListServerSessions(processID string) (*apis.ListServerSe
 		return nil, err
 	}
 	code, buf, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
-		log.SugarLogger.Errorf("[gateway client] failed to list server sessions with processID %s for err %v",
-			processID, err)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to list server sessions with processID %s, "+
+			"error %v", processID, err)
 		return nil, err
+	}
+	if code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to list server sessions with processID %s,"+
+			"status code is %d", processID, code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 
 	var res apis.ListServerSessionResponse
@@ -326,8 +377,6 @@ func (g *GatewayClient) ListServerSessions(processID string) (*apis.ListServerSe
 		return nil, err
 	}
 	return &res, nil
-
-	return nil, nil
 }
 
 // FetchServerSessionAllRelativeResources fetch server session and relative resources
@@ -342,10 +391,15 @@ func (g *GatewayClient) FetchServerSessionAllRelativeResources(id string) (
 	}
 
 	code, buf, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
+	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] failed to do fetch all relative resources with "+
 			"server session id %s for %v", id, err)
 		return nil, err
+	}
+	if code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do fetch all relative resources with "+
+			"server session id %s, status code %d", id, code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 	var res apis.FetchAllResourceForServerSessionResponse
 	err = json.Unmarshal(buf, &res)
@@ -368,10 +422,15 @@ func (g *GatewayClient) TerminateServerSessionAllRelativeResources(id string) er
 	}
 
 	code, _, _, err := DoRequest(g.Cli, req)
-	if err != nil || code != http.StatusOK {
+	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] failed to do termiante all relative resources with "+
 			"server session id %s for %v", id, err)
 		return err
+	}
+	if code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client] failed to do termiante all relative resources with "+
+			"server session id %s, status code is %d", id, code)
+		return fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 	return nil
 }

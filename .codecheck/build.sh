@@ -3,7 +3,7 @@
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
 #export PATH=$WORKSPACE/../buildbox/go-1.16.6/bin:$PATH
-export GOPROXY=http://cmc.centralrepo.rnd.huawei.com/cbu-go,direct
+export GOPROXY=https://cmc.centralrepo.rnd.huawei.com/cbu-go,direct
 export GO111MODULE=on
 export GOSUMDB=off
 export GONOSUMDB=*

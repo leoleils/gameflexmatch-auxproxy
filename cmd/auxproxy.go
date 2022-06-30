@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/config"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/grpcserver"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/httpserver"
@@ -19,23 +20,15 @@ import (
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 )
 
-type Options struct {
-	auxProxyAddr   string
-	grpcAddr       string
-	gatewayAddr    string
-	cmdFleetId     string
-	scalingGroupId string
-}
-
-var opts Options
-
 func init() {
-	flag.StringVar(&opts.auxProxyAddr, "auxproxy-address", "0.0.0.0:60001", "auxproxy address")
-	flag.StringVar(&opts.grpcAddr, "grpc-address", "0.0.0.0:60002",
+	flag.StringVar(&config.Opts.CloudPlatformAddr, "cloud-platform-address",
+		"http://169.254.169.254", "cloud platform address for user data and meta data")
+	flag.StringVar(&config.Opts.AuxProxyAddr, "auxproxy-address", "0.0.0.0:60001", "auxproxy address")
+	flag.StringVar(&config.Opts.GrpcAddr, "grpc-address", "0.0.0.0:60002",
 		"grpc address, this should listen at localhost, or we can not get right peer ip")
-	flag.StringVar(&opts.gatewayAddr, "gateway-address", "", "application gateway address")
-	flag.StringVar(&opts.cmdFleetId, "cmd-fleet-id", "", "fleet id from cmd")
-	flag.StringVar(&opts.scalingGroupId, "scaling-group-id", "", "scaling group id from cmd")
+	flag.StringVar(&config.Opts.GatewayAddr, "gateway-address", "", "application gateway address")
+	flag.StringVar(&config.Opts.CmdFleetId, "cmd-fleet-id", "", "fleet id from cmd")
+	flag.StringVar(&config.Opts.ScalingGroupId, "scaling-group-id", "", "scaling group id from cmd")
 }
 
 func main() {
@@ -45,13 +38,13 @@ func main() {
 	processmanager.InitProcessManager()
 
 	// 2. init config manager
-	_, p, err := net.SplitHostPort(opts.auxProxyAddr)
+	_, p, err := net.SplitHostPort(config.Opts.AuxProxyAddr)
 	if err != nil {
-		log.SugarLogger.Errorf("[main] invalid auxproxy addr %s", opts.auxProxyAddr)
+		log.SugarLogger.Errorf("[main] invalid auxproxy addr %s", config.Opts.AuxProxyAddr)
 		return
 	}
-	log.SugarLogger.Infof("auxproxyaddr %s, port %s", opts.auxProxyAddr, p)
-	err = configmanager.InitConfigManager(opts.gatewayAddr, p, opts.cmdFleetId, opts.scalingGroupId, 60*time.Second) // default config fetch interval
+	log.SugarLogger.Infof("auxproxyaddr %s, port %s", config.Opts.AuxProxyAddr, p)
+	err = configmanager.InitConfigManager(60 * time.Second) // default config fetch interval
 	if err != nil {
 		log.SugarLogger.Errorf("[main] failed to init config manager for %v", err)
 		return
@@ -68,10 +61,10 @@ func main() {
 
 	// 5. init and start grpc server
 	grpcserver.InitGrpcServer(configmanager.ConfMgr.Config.FleetID, configmanager.ConfMgr.Config.InstanceID,
-		opts.grpcAddr)
+		config.Opts.GrpcAddr)
 	grpcserver.GServer.Work()
 
-	httpserver.InitHttpServer(opts.auxProxyAddr)
+	httpserver.InitHttpServer(config.Opts.AuxProxyAddr)
 	httpserver.Server.Work()
 
 	// 6. let process manager to start process
