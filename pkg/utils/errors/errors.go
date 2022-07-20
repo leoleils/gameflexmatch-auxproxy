@@ -45,3 +45,7 @@ func NewError(code string, msg string, httpCode int) *ErrorResp {
 func NewStartServerSessionError(message string, httpCode int) *ErrorResp {
 	return NewError("SCASE.00020200", message, httpCode)
 }
+
+func NewAuthenticationError() *ErrorResp {
+	return NewError("SCASE.00020009", "authentication error", http.StatusForbidden)
+}
