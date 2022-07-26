@@ -22,9 +22,9 @@ import (
 
 func init() {
 	flag.StringVar(&config.Opts.CloudPlatformAddr, "cloud-platform-address",
-		"http://169.254.169.254", "cloud platform address for user data and meta data")
-	flag.StringVar(&config.Opts.AuxProxyAddr, "auxproxy-address", "0.0.0.0:60001", "auxproxy address")
-	flag.StringVar(&config.Opts.GrpcAddr, "grpc-address", "0.0.0.0:60002",
+		"", "cloud platform address for user data and meta data")
+	flag.StringVar(&config.Opts.AuxProxyAddr, "auxproxy-address", "", "auxproxy address")
+	flag.StringVar(&config.Opts.GrpcAddr, "grpc-address", "",
 		"grpc address, this should listen at localhost, or we can not get right peer ip")
 	flag.StringVar(&config.Opts.GatewayAddr, "gateway-address", "", "application gateway address")
 	flag.StringVar(&config.Opts.CmdFleetId, "cmd-fleet-id", "", "fleet id from cmd")
