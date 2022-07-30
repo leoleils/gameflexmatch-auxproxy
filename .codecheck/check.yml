@@ -14,8 +14,7 @@ steps:
     - checkout # 检出当前源码库 单仓
     - sh:
         command: |
-          ls code
-          cd code/.codecheck/  # 如果没有自定义代码下载路径，codecheck默认下载路径为code，执行编译脚本时，需要先cd code
+          cd code/build/  # 如果没有自定义代码下载路径，codecheck默认下载路径为code，执行编译脚本时，需要先cd code
           sh build.sh
         effect_tool: binscope # 针对binscope下载完代码后执行的编译脚本
 

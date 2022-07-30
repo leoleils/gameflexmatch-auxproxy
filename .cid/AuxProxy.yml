@@ -7,6 +7,7 @@ language: go
 dependencies:
   base:
     go: 1.16.3
+    bm: 1.0.0
 
 #  构建机器
 machine:
