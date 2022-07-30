@@ -4,6 +4,7 @@ package httpserver
 
 import (
 	context2 "context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,10 +13,12 @@ import (
 	"github.com/beego/beego/v2/server/web"
 	"github.com/beego/beego/v2/server/web/context"
 
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/config"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/common"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/processmanager"
 	errors2 "codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/errors"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/sdk/processservice"
 )
@@ -34,17 +37,47 @@ func InitHttpServer(addr string) {
 	once.Do(func() {
 		// init beego web
 		// set this so that we can get request body
+		// https配置
 		web.BConfig.CopyRequestBody = true
+		// 禁用http，只用https
+		web.BConfig.Listen.EnableHTTP = false
+		web.BConfig.Listen.EnableHTTPS = true
+		web.BConfig.Listen.HTTPSAddr = config.HttpsAddr
+
+		web.BConfig.Listen.HTTPSPort = config.HttpsPort
+		// ssl 证书路径
+		web.BConfig.Listen.HTTPSCertFile = config.HttpsCertFilePath
+		// ssl 证书 keyfile 的路径
+		web.BConfig.Listen.HTTPSKeyFile = config.HttpsKeyFilePath
+		// 不校验客户端证书合法性，且客户端可不传证书
+		web.BConfig.Listen.ClientAuth = int(tls.NoClientCert)
+
 		Server = &HttpSever{
 			Addr:       addr,
 			httpServer: web.NewHttpSever(),
 		}
 
+		// 认证校验
+		Server.httpServer.InsertFilter("/v1/server-sessions/start", web.BeforeStatic, BeforeFilter)
+		
 		// register router
 		Server.httpServer.Post("/v1/server-sessions/start", StartServerSession)
+
 		Server.httpServer.Post("/v1/cleanup", StartCleanUp)
 		Server.httpServer.Get("/v1/cleanup-state", ShowCleanUpState)
 	})
+}
+
+// 中间件
+func BeforeFilter(ctx *context.Context) {
+	// hmac 身份认证
+	if config.ServerHmacConf.AuthEnable {
+		if err := hhmac.ValidateHmac(ctx.Request); err != nil {
+			log.SugarLogger.Infof("Validate hmac err: %+v", err)
+			Response(ctx, http.StatusForbidden, errors2.NewAuthenticationError())
+			return
+		}
+	}
 }
 
 // Work let http server work

@@ -17,7 +17,9 @@ import (
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/processmanager"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/restorer"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/clients"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/security"
 )
 
 func init() {
@@ -31,8 +33,20 @@ func init() {
 	flag.StringVar(&config.Opts.ScalingGroupId, "scaling-group-id", "", "scaling group id from cmd")
 }
 
+// ReturnErr return when err is not nil
+func ReturnErr(err error) {
+	if err != nil {
+		log.SugarLogger.Error("auxproxy init failed for %v\n", err)
+		os.Exit(1)
+	}
+}
+
 func main() {
 	flag.Parse()
+
+	ReturnErr(security.InitSccKey())
+	ReturnErr(config.Init())
+	ReturnErr(hhmac.InitHMACKey())
 
 	// 1. init process manager
 	processmanager.InitProcessManager()

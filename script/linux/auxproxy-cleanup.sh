@@ -51,14 +51,14 @@ echo "start cleanup"
 
 shutdown_code=""
 while [ "$shutdown_code" != "202" ]; do
-	export shutdown_code=$(curl -X POST http://localhost:60001/v1/cleanup -o /dev/null -s -w %{http_code})
+	export shutdown_code=$(curl -k -X POST https://localhost:60001/v1/cleanup -o /dev/null -s -w %{http_code})
 	echo "shutdown_code: $shutdown_code"
 	sleep 5s
 done
 
 shutdown_state=""
 while [ "$shutdown_state" != "FINISHED" ]; do
-	export resp=$(curl http://localhost:60001/v1/cleanup-state)
+	export resp=$(curl -k https://localhost:60001/v1/cleanup-state)
 	export shutdown_state=$(getJsonValuesByAwk "$resp" "state" "" | sed 's/\"//g')
 	echo $shutdown_state
 	sleep 5s

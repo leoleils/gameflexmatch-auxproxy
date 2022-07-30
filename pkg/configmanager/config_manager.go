@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"sync"
 	"time"
 
@@ -31,11 +30,9 @@ type Config struct {
 }
 
 type ConfigManager struct {
-	HttpClient                    *http.Client
-	Interval                      time.Duration
-	GatewayAddr                   string
-	AuxProxyPort                  int
-	RuntimeConfigurationQueryPath string
+	Interval     time.Duration
+	GatewayAddr  string
+	AuxProxyPort int
 
 	ConfigGetChan chan bool
 	Config        Config
@@ -72,19 +69,12 @@ func InitConfigManager(interval time.Duration) (retErr error) {
 			retErr = err
 			return
 		}
-		auxProxyPort, err := strconv.Atoi(config.Opts.AuxProxyAddr)
-		if err != nil {
-			retErr = fmt.Errorf("[config manager] failed to convert auxproxy port to int for %v", err)
-			return
-		}
 
 		ConfMgr = &ConfigManager{
-			HttpClient:                    clients.NewHttpsClientWithoutCerts(),
-			Interval:                      interval,
-			GatewayAddr:                   gwAddr,
-			AuxProxyPort:                  auxProxyPort,
-			RuntimeConfigurationQueryPath: fmt.Sprintf("http://%s/v1/instance-scaling-group/%s/instance-configuration", gwAddr, sgID),
-			ConfigGetChan:                 make(chan bool),
+			Interval:      interval,
+			GatewayAddr:   gwAddr,
+			AuxProxyPort:  config.HttpsPort,
+			ConfigGetChan: make(chan bool),
 			Config: Config{
 				FleetID:        fleetID,
 				ScalingGroupID: sgID,
@@ -150,28 +140,12 @@ func (c *ConfigManager) work() {
 
 func (c *ConfigManager) fetchConfiguration() {
 	log.SugarLogger.Infof("[config manager] time to check configuration (every %v)", c.Interval)
-	req, err := clients.NewRequest("GET", c.RuntimeConfigurationQueryPath, map[string][]string{}, nil)
+	configuration, err := clients.GWClient.FetchConfiguration(ConfMgr.Config.ScalingGroupID)
 	if err != nil {
-		log.SugarLogger.Errorf("[config manager] failed to get runtime config for %v", err)
+		log.SugarLogger.Errorf("fetch configuration from gateway failed, err %v", err)
 		return
 	}
-
-	code, buf, _, err := clients.DoRequest(c.HttpClient, req)
-	if err != nil || code != http.StatusOK {
-		log.SugarLogger.Errorf("[config manager] failed to get runtime config status code %d error %v",
-			code, err)
-		return
-	}
-
-	var rtcResp apis.ShowInstanceConfigurationResponse
-	err = json.Unmarshal(buf, &rtcResp)
-	if err != nil {
-		log.SugarLogger.Errorf("[config manager] failed to unmarshal runtime config for %v", err)
-		return
-	}
-
-	c.Config.InstanceConfig = rtcResp.InstanceConfiguration
-
+	c.Config.InstanceConfig = *configuration
 	log.SugarLogger.Infof("[config manager] has config %+v", c)
 }
 
