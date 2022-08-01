@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 )
 
@@ -19,7 +20,7 @@ const (
 )
 
 type GatewayClient struct {
-	Cli         *http.Client
+	Cli         *Client
 	GatewayAddr string
 }
 
@@ -32,7 +33,7 @@ func InitGatewayClient(addr string) {
 
 	once.Do(func() {
 		GWClient = &GatewayClient{
-			Cli:         NewHttpsClientWithoutCerts(),
+			Cli:         NewHttpsClient(hhmac.LocalKeyAGW),
 			GatewayAddr: addr,
 		}
 	})
@@ -47,7 +48,7 @@ func (g *GatewayClient) RegisterProcess(r *apis.RegisterAppProcessRequest) (*api
 	}
 
 	req, err := NewRequest("POST",
-		fmt.Sprintf("http://%s%s", g.GatewayAddr, ProcessV1Path),
+		fmt.Sprintf("https://%s%s", g.GatewayAddr, ProcessV1Path),
 		map[string][]string{},
 		bytes.NewReader(data))
 	if err != nil {
@@ -85,7 +86,7 @@ func (g *GatewayClient) UpdateProcess(id string, r *apis.UpdateAppProcessRequest
 		return nil, err
 	}
 
-	req, err := NewRequest("PUT", fmt.Sprintf("http://%s%s/%s", g.GatewayAddr, ProcessV1Path, id), map[string][]string{}, bytes.NewReader(data))
+	req, err := NewRequest("PUT", fmt.Sprintf("https://%s%s/%s", g.GatewayAddr, ProcessV1Path, id), map[string][]string{}, bytes.NewReader(data))
 	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] failed to create update app process request for %v", err)
 		return nil, err
@@ -115,7 +116,7 @@ func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessSt
 	}
 
 	req, err := NewRequest("PUT",
-		fmt.Sprintf("http://%s%s/%s/%s", g.GatewayAddr, ProcessV1Path, id, ProcessStateV1Path),
+		fmt.Sprintf("https://%s%s/%s/%s", g.GatewayAddr, ProcessV1Path, id, ProcessStateV1Path),
 		map[string][]string{},
 		bytes.NewReader(data))
 	if err != nil {
@@ -137,10 +138,41 @@ func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessSt
 	return nil, nil
 }
 
+func (g *GatewayClient) FetchConfiguration(sgID string) (*apis.InstanceConfiguration, error) {
+	req, err := NewRequest("GET",
+		fmt.Sprintf("https://%s/v1/instance-scaling-group/%s/instance-configuration", g.GatewayAddr, sgID),
+		map[string][]string{}, nil)
+	if err != nil {
+		log.SugarLogger.Errorf("[config manager] failed to get runtime config for %v", err)
+		return nil, err
+	}
+
+	code, buf, _, err := DoRequest(g.Cli, req)
+	if err != nil {
+		log.SugarLogger.Errorf("[gateway client] failed to get runtime config status code %d error %v",
+			code, err)
+		return nil, err
+	}
+
+	if code != http.StatusOK {
+		log.SugarLogger.Errorf("[gateway client]failed to get runtime config "+
+			"status code is %d", code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
+	}
+
+	var rtcResp apis.ShowInstanceConfigurationResponse
+	err = json.Unmarshal(buf, &rtcResp)
+	if err != nil {
+		log.SugarLogger.Errorf("[config manager] failed to unmarshal runtime config for %v", err)
+		return nil, err
+	}
+	return &rtcResp.InstanceConfiguration, nil
+}
+
 // DeleteProcess delete process
 func (g *GatewayClient) DeleteProcess(id string) error {
 	req, err := NewRequest("DELETE",
-		fmt.Sprintf("http://%s%s/%s", g.GatewayAddr, ProcessV1Path, id),
+		fmt.Sprintf("https://%s%s/%s", g.GatewayAddr, ProcessV1Path, id),
 		map[string][]string{},
 		nil)
 	if err != nil {
@@ -165,7 +197,7 @@ func (g *GatewayClient) DeleteProcess(id string) error {
 // ListProcesses list processes
 func (g *GatewayClient) ListProcesses(instanceID string) (*apis.ListAppProcessesResponse, error) {
 	req, err := NewRequest("GET",
-		fmt.Sprintf("http://%s%s?instance_id=%s&offset=0&limit=50&sort=%s", g.GatewayAddr, ProcessV1Path, instanceID, "CREATED_AT%3Adesc"),
+		fmt.Sprintf("https://%s%s?instance_id=%s&offset=0&limit=50&sort=%s", g.GatewayAddr, ProcessV1Path, instanceID, "CREATED_AT%3Adesc"),
 		map[string][]string{},
 		nil)
 	if err != nil {
@@ -203,7 +235,7 @@ func (g *GatewayClient) UpdateClientSessionCreatePolicy(id string, r *apis.Updat
 		return nil, err
 	}
 
-	url := fmt.Sprintf("http://%s/v1/server-sessions/%s", g.GatewayAddr, id)
+	url := fmt.Sprintf("https://%s/v1/server-sessions/%s", g.GatewayAddr, id)
 	log.SugarLogger.Infof("[gateway client] update server session url %s", url)
 	req, err := NewRequest("PUT", url, map[string][]string{}, bytes.NewReader(data))
 	if err != nil {
@@ -227,7 +259,7 @@ func (g *GatewayClient) UpdateClientSessionCreatePolicy(id string, r *apis.Updat
 // 获取ss
 func (g *GatewayClient) GetServerSessionByID(id string) (*apis.UpdateServerSessionResponse, error) {
 	req, err := NewRequest("GET", fmt.Sprintf(
-		"http://%s/v1/server-sessions/%s", g.GatewayAddr, id), map[string][]string{}, nil)
+		"https://%s/v1/server-sessions/%s", g.GatewayAddr, id), map[string][]string{}, nil)
 	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] get server session requets for %v", err)
 		return nil, err
@@ -262,7 +294,7 @@ func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServer
 		return nil, err
 	}
 
-	url := fmt.Sprintf("http://%s/v1/server-sessions/%s/state", g.GatewayAddr, id)
+	url := fmt.Sprintf("https://%s/v1/server-sessions/%s/state", g.GatewayAddr, id)
 	log.SugarLogger.Infof("[gateway client] update server sesssionstatete url %s", url)
 	req, err := NewRequest("PUT", url, map[string][]string{}, bytes.NewReader(data))
 	if err != nil {
@@ -289,7 +321,7 @@ func (g *GatewayClient) UpdateServerSessionState(id string, r *apis.UpdateServer
 func (g *GatewayClient) ListClientSessions(ssID, sort string, offset, limit int) (
 	*apis.ListClientSessionResponse, error) {
 	req, err := NewRequest("GET", fmt.Sprintf(
-		"http://%s/v1/client-sessions?server_session_id=%s&offset=%d&limit=%d&sort=%s",
+		"https://%s/v1/client-sessions?server_session_id=%s&offset=%d&limit=%d&sort=%s",
 		g.GatewayAddr, ssID, offset, limit, sort), map[string][]string{}, nil)
 	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] failed to create list client session requets for %v", err)
@@ -324,7 +356,7 @@ func (g *GatewayClient) UpdateClientSessionState(id string,
 		log.SugarLogger.Errorf("[gateway client] failed to marshal update client session requets for %v", err)
 		return nil, err
 	}
-	url := fmt.Sprintf("http://%s/v1/client-sessions/%s/state", g.GatewayAddr, id)
+	url := fmt.Sprintf("https://%s/v1/client-sessions/%s/state", g.GatewayAddr, id)
 	log.SugarLogger.Infof("[gateway client] update client session state url %s", url)
 
 	req, err := NewRequest("PUT", url, map[string][]string{}, bytes.NewReader(data))
@@ -350,7 +382,7 @@ func (g *GatewayClient) UpdateClientSessionState(id string,
 
 // ListServerSessions list server sessions
 func (g *GatewayClient) ListServerSessions(processID string) (*apis.ListServerSessionResponse, error) {
-	url := fmt.Sprintf("http://%s/v1/server-sessions?process_id=%s&offset=0&limit=50&sort=%s",
+	url := fmt.Sprintf("https://%s/v1/server-sessions?process_id=%s&offset=0&limit=50&sort=%s",
 		g.GatewayAddr, processID, "CREATED_AT%3Adesc")
 	req, err := NewRequest("GET", url, map[string][]string{}, nil)
 	if err != nil {
@@ -382,7 +414,7 @@ func (g *GatewayClient) ListServerSessions(processID string) (*apis.ListServerSe
 // FetchServerSessionAllRelativeResources fetch server session and relative resources
 func (g *GatewayClient) FetchServerSessionAllRelativeResources(id string) (
 	*apis.FetchAllResourceForServerSessionResponse, error) {
-	url := fmt.Sprintf("http://%s/v1/server-sessions/%s/resources", g.GatewayAddr, id)
+	url := fmt.Sprintf("https://%s/v1/server-sessions/%s/resources", g.GatewayAddr, id)
 	req, err := NewRequest("GET", url, map[string][]string{}, nil)
 	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] failed to new request for fetch server session all "+
@@ -413,7 +445,7 @@ func (g *GatewayClient) FetchServerSessionAllRelativeResources(id string) (
 
 // TerminateServerSessionAllRelativeResources 发送终止server session相关的所有client session
 func (g *GatewayClient) TerminateServerSessionAllRelativeResources(id string) error {
-	url := fmt.Sprintf("http://%s/v1/server-sessions/%s/resources/terminate", g.GatewayAddr, id)
+	url := fmt.Sprintf("https://%s/v1/server-sessions/%s/resources/terminate", g.GatewayAddr, id)
 	req, err := NewRequest("PUT", url, map[string][]string{}, nil)
 	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] failed to new request for terminate server session all "+

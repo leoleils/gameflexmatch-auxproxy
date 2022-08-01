@@ -17,22 +17,36 @@ import (
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/processmanager"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/restorer"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/clients"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/security"
 )
 
 func init() {
 	flag.StringVar(&config.Opts.CloudPlatformAddr, "cloud-platform-address",
-		"http://169.254.169.254", "cloud platform address for user data and meta data")
-	flag.StringVar(&config.Opts.AuxProxyAddr, "auxproxy-address", "0.0.0.0:60001", "auxproxy address")
-	flag.StringVar(&config.Opts.GrpcAddr, "grpc-address", "0.0.0.0:60002",
+		"", "cloud platform address for user data and meta data")
+	flag.StringVar(&config.Opts.AuxProxyAddr, "auxproxy-address", "", "auxproxy address")
+	flag.StringVar(&config.Opts.GrpcAddr, "grpc-address", "",
 		"grpc address, this should listen at localhost, or we can not get right peer ip")
 	flag.StringVar(&config.Opts.GatewayAddr, "gateway-address", "", "application gateway address")
 	flag.StringVar(&config.Opts.CmdFleetId, "cmd-fleet-id", "", "fleet id from cmd")
 	flag.StringVar(&config.Opts.ScalingGroupId, "scaling-group-id", "", "scaling group id from cmd")
 }
 
+// ReturnErr return when err is not nil
+func ReturnErr(err error) {
+	if err != nil {
+		log.SugarLogger.Error("auxproxy init failed for %v\n", err)
+		os.Exit(1)
+	}
+}
+
 func main() {
 	flag.Parse()
+
+	ReturnErr(security.InitSccKey())
+	ReturnErr(config.Init())
+	ReturnErr(hhmac.InitHMACKey())
 
 	// 1. init process manager
 	processmanager.InitProcessManager()

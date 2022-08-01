@@ -1,6 +1,6 @@
 #!/bin/bash
 
-cd build/binary_build
+cd build
 sh -x build.sh
 
 if [ $? != 0 ]
