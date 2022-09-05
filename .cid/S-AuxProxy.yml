@@ -1,5 +1,5 @@
 version: 1.0
-name: SCASE-AuxProxy
+name: S-AuxProxy
 language: go
 
 
