@@ -1,0 +1,2 @@
+# huaweicloud-solution-metaspace-auxproxy
+
