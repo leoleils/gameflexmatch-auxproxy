@@ -1,0 +1,91 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+
+package main
+
+import (
+	"flag"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/config"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/configmanager"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/grpcserver"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/httpserver"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/processmanager"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/restorer"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/clients"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/security"
+)
+
+func init() {
+	flag.StringVar(&config.Opts.CloudPlatformAddr, "cloud-platform-address",
+		"", "cloud platform address for user data and meta data")
+	flag.StringVar(&config.Opts.AuxProxyAddr, "auxproxy-address", "", "auxproxy address")
+	flag.StringVar(&config.Opts.GrpcAddr, "grpc-address", "",
+		"grpc address, this should listen at localhost, or we can not get right peer ip")
+	flag.StringVar(&config.Opts.GatewayAddr, "gateway-address", "", "application gateway address")
+	flag.StringVar(&config.Opts.CmdFleetId, "cmd-fleet-id", "", "fleet id from cmd")
+	flag.StringVar(&config.Opts.ScalingGroupId, "scaling-group-id", "", "scaling group id from cmd")
+}
+
+// ReturnErr return when err is not nil
+func ReturnErr(err error) {
+	if err != nil {
+		log.SugarLogger.Error("auxproxy init failed for %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func main() {
+	flag.Parse()
+
+	ReturnErr(security.InitSccKey())
+	ReturnErr(config.Init())
+	ReturnErr(hhmac.InitHMACKey())
+
+	// 1. init process manager
+	processmanager.InitProcessManager()
+
+	// 2. init config manager
+	_, p, err := net.SplitHostPort(config.Opts.AuxProxyAddr)
+	if err != nil {
+		log.SugarLogger.Errorf("[main] invalid auxproxy addr %s", config.Opts.AuxProxyAddr)
+		return
+	}
+	log.SugarLogger.Infof("auxproxyaddr %s, port %s", config.Opts.AuxProxyAddr, p)
+	err = configmanager.InitConfigManager(60 * time.Second) // default config fetch interval
+	if err != nil {
+		log.SugarLogger.Errorf("[main] failed to init config manager for %v", err)
+		return
+	}
+
+	// 3. init gateway client
+	clients.InitGatewayClient(configmanager.ConfMgr.GatewayAddr)
+
+	// 4. let config manager to get runtime config
+	configmanager.ConfMgr.Work()
+
+	// wait for config manager to get config
+	<-configmanager.ConfMgr.ConfigGetChan
+
+	// 5. init and start grpc server
+	grpcserver.InitGrpcServer(configmanager.ConfMgr.Config.FleetID, configmanager.ConfMgr.Config.InstanceID,
+		config.Opts.GrpcAddr)
+	grpcserver.GServer.Work()
+
+	httpserver.InitHttpServer(config.Opts.AuxProxyAddr)
+	httpserver.Server.Work()
+
+	// 6. let process manager to start process
+	restorer.Work()
+	processmanager.ProcessMgr.Work()
+
+	c := make(chan os.Signal)
+	signal.Notify(c, syscall.SIGINT, syscall.SIGTERM)
+	<-c
+}
