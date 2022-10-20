@@ -1,5 +1,7 @@
 // +build linux
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
 
+// 认证文件定义
 package config
 
 const (

@@ -1,3 +1,6 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
+
+// 配置文件定义
 package config
 
 import (

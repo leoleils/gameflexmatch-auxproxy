@@ -1,5 +1,6 @@
 // Copyright (c) Huawei Technologies Co., Ltd. 2022. All rights reserved.
 
+// 错误构造
 package errors
 
 import (

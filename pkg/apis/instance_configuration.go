@@ -1,5 +1,6 @@
 // Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
 
+// 实例配置定义
 package apis
 
 type InstanceConfiguration struct {

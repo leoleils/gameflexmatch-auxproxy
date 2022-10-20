@@ -1,5 +1,6 @@
 // Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
 
+// grpc通信错误
 package errors
 
 import auxproxyservice "codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/sdk/auxproxy_service"

@@ -1,5 +1,6 @@
 // Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
 
+// 应用进程管理
 package processmanager
 
 import (

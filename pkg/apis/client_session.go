@@ -1,5 +1,6 @@
 // Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
 
+// 客户端会话结构定义
 package apis
 
 type ClientSession struct {

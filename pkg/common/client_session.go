@@ -1,5 +1,6 @@
 // Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
 
+// 客户端会话状态定义
 package common
 
 const (
