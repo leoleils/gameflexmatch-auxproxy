@@ -1,4 +1,4 @@
-// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
 
 // aksk加密
 package hhmac
@@ -76,7 +76,7 @@ type LocalKeyEntry struct {
 	SK     []byte `json:"sk"`
 }
 
-//  本地 访问 远端 时的认证秘钥存储器
+// 本地 访问 远端 时的认证秘钥存储器
 type localKey struct {
 	table map[string]LocalKeyEntry
 	lock  sync.RWMutex

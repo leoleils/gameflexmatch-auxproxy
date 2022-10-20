@@ -1,4 +1,4 @@
-// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
 
 // 日志清理
 package clean
