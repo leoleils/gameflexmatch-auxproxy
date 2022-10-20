@@ -61,7 +61,7 @@ func (std *keyStore) GetSk(ak string) ([]byte, error) {
 	return ent.SK, nil
 }
 
-//----------------------------------------------------
+// ----------------------------------------------------
 
 type LocalSker interface {
 	Sker
