@@ -1,5 +1,6 @@
-// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
 
+// 应用进程管理
 package processmanager
 
 import (
@@ -291,7 +292,7 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 		curPid = ppid
 	}
 
-	log.SugarLogger.Infof("[process manager] can not fetch process or parent process by pid %d," +
+	log.SugarLogger.Infof("[process manager] can not fetch process or parent process by pid %d,"+
 		"the process is invalid", pid)
 	return nil
 }

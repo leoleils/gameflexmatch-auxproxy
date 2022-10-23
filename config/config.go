@@ -1,3 +1,6 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
+
+// 配置文件定义
 package config
 
 import (
@@ -11,6 +14,10 @@ import (
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
+)
+
+const (
+	httpStringLen = 2
 )
 
 var (
@@ -75,7 +82,7 @@ func Init() error {
 
 func initHttpsSettings() error {
 	s := strings.Split(Opts.AuxProxyAddr, ":")
-	if len(s) != 2 {
+	if len(s) != httpStringLen {
 		return fmt.Errorf("invalid http address")
 	}
 	HttpsAddr = s[0]

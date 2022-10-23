@@ -1,3 +1,6 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
+
+// hmac键值
 package hhmac
 
 import (

@@ -1,3 +1,6 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
+
+// hmac
 package hhmac
 
 import (
@@ -20,6 +23,7 @@ import (
 const (
 	timestampFormat = "Mon, 02 Jan 2006 15:04:05 -0700"
 	prefix          = "SCASE-HMAC.V1"
+	hmacStringLen   = 2
 	// defaultHmacValidPeriod 默认加密信息的有效时长
 	defaultHmacValidPeriod = 600 * time.Second
 )
@@ -123,7 +127,7 @@ func genStrToSign(req *http.Request, timestamp string) (string, error) {
 		if body, err = ioutil.ReadAll(req.Body); err != nil {
 			return "", errors.Wrap(err, "read req body err")
 		}
-		//restore body
+		// restore body
 		req.Body = ioutil.NopCloser(bytes.NewBuffer(body))
 	}
 
@@ -174,7 +178,7 @@ func (h *Hmac) encodeAuthorization() string {
 // Authorization = "SCASE-HMAC.V1" + " " + AccessKeyId + ":" + Signature
 func (h *Hmac) decodeAuthorization(auth string) (string, string, error) {
 	ss := strings.Split(auth, " ")
-	if len(ss) != 2 {
+	if len(ss) != hmacStringLen {
 		return "", "", errors.New("format error")
 	}
 	if ss[0] != prefix {
@@ -182,7 +186,7 @@ func (h *Hmac) decodeAuthorization(auth string) (string, string, error) {
 	}
 
 	ss2 := strings.Split(ss[1], ":")
-	if len(ss2) != 2 {
+	if len(ss2) != hmacStringLen {
 		return "", "", errors.New("format error")
 	}
 

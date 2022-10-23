@@ -1,3 +1,6 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
+
+// hmac测试
 package hhmac
 
 import (
@@ -11,7 +14,11 @@ import (
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/config"
 )
 
-const LocalKeyB = "serviceB"
+const (
+	LocalKeyB        = "serviceB"
+	ServerExpireTime = 2
+	Timeout          = 3
+)
 
 func initConf() {
 	// 客户端(serviceA)配置
@@ -24,7 +31,7 @@ func initConf() {
 
 	// 服务端(serviceB)配置
 	config.ServerHmacConf.AuthEnable = true
-	config.ServerHmacConf.ExpireSeconds = 2
+	config.ServerHmacConf.ExpireSeconds = ServerExpireTime
 	HmacStoreSker = NewStore()
 	HmacStoreSker.Add("serviceA_ak_assigned_by_serviceB", KeyEntry{
 		SK: []byte("ip ic iq card, tell me the passwd"),
@@ -56,7 +63,7 @@ func TestHmac(t *testing.T) {
 	assert.Nil(t, err, "validate hmac err")
 
 	// 超时认证失败
-	time.Sleep(time.Second * 3)
+	time.Sleep(time.Second * Timeout)
 	err = ValidateHmac(req)
 	assert.NotNil(t, err)
 }

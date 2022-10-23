@@ -1,5 +1,6 @@
-// Copyright (c) Huawei Technologies Co., Ltd. 2012-2018. All rights reserved.
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
 
+// http服务
 package httpserver
 
 import (
@@ -59,7 +60,7 @@ func InitHttpServer(addr string) {
 
 		// 认证校验
 		Server.httpServer.InsertFilter("/v1/server-sessions/start", web.BeforeStatic, BeforeFilter)
-		
+
 		// register router
 		Server.httpServer.Post("/v1/server-sessions/start", StartServerSession)
 

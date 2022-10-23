@@ -1,3 +1,6 @@
+// Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
+
+// aksk加密
 package hhmac
 
 import (
@@ -58,7 +61,7 @@ func (std *keyStore) GetSk(ak string) ([]byte, error) {
 	return ent.SK, nil
 }
 
-//----------------------------------------------------
+// ----------------------------------------------------
 
 type LocalSker interface {
 	Sker
@@ -73,7 +76,7 @@ type LocalKeyEntry struct {
 	SK     []byte `json:"sk"`
 }
 
-//  本地 访问 远端 时的认证秘钥存储器
+// 本地 访问 远端 时的认证秘钥存储器
 type localKey struct {
 	table map[string]LocalKeyEntry
 	lock  sync.RWMutex
