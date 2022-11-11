@@ -7,7 +7,7 @@ vm_export:
   build_vm:
     - dir: ./.build_config
     - type: shell
-    - script: sh ./.build_config/fuxi-S-AuxProxy_deploy.sh ${CID_SERVER_EIP} ${CID_SERVER_PASSWORD}
+    - script: sh ./script/windows/fuxi-S-AuxProxy_deploy.sh ${CID_SERVER_EIP} ${CID_SERVER_PASSWORD}
     - timeout: 6000
 
 kiwi:
@@ -15,7 +15,7 @@ kiwi:
     - config_xml: ./.build_config/fuxi-console/ding-config.xml
 
 image:
-  min_disk: 50
+  min_disk: 40
   image_attr:
     - __quick_start: true
     - hw_vif_multiqueue_enabled: true

@@ -3,9 +3,10 @@
 package log
 
 import (
-	"fmt"
-
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/config"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"os"
 )
 
 var (
@@ -14,10 +15,20 @@ var (
 )
 
 func init() {
-	logger, err := zap.NewProduction()
+	err := os.MkdirAll(config.LogPath, os.ModePerm)
 	if err != nil {
-		fmt.Printf("[logger] failed to new zap log for %v\n", err)
+		return
 	}
+	file, err := os.Create(config.LogPath + "/auxproxy_run.log")
+	if err != nil {
+		return
+	}
+
+	writeSyncer := zapcore.AddSync(file)
+	encoder := zapcore.NewJSONEncoder(zap.NewProductionEncoderConfig())
+	core := zapcore.NewCore(encoder, writeSyncer, zapcore.DebugLevel)
+
+	logger := zap.New(core)
 
 	Logger = logger
 	SugarLogger = logger.Sugar()

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/buildmanager"
 	"flag"
 	"net"
 	"os"
@@ -31,12 +32,14 @@ func init() {
 	flag.StringVar(&config.Opts.GatewayAddr, "gateway-address", "", "application gateway address")
 	flag.StringVar(&config.Opts.CmdFleetId, "cmd-fleet-id", "", "fleet id from cmd")
 	flag.StringVar(&config.Opts.ScalingGroupId, "scaling-group-id", "", "scaling group id from cmd")
+
+	flag.BoolVar(&config.Opts.EnableBuild, "enable-build-download", false, "build download enable")
 }
 
 // ReturnErr return when err is not nil
 func ReturnErr(err error) {
 	if err != nil {
-		log.SugarLogger.Error("auxproxy init failed for %v\n", err)
+		log.SugarLogger.Errorf("auxproxy init failed for %v\n", err)
 		os.Exit(1)
 	}
 }
@@ -47,6 +50,11 @@ func main() {
 	ReturnErr(security.InitSccKey())
 	ReturnErr(config.Init())
 	ReturnErr(hhmac.InitHMACKey())
+	// 如果命令行启用了应用下载功能，下载完成后直接结束进程
+	if config.Opts.EnableBuild {
+		ReturnErr(buildmanager.Init())
+		return
+	}
 
 	// 1. init process manager
 	processmanager.InitProcessManager()

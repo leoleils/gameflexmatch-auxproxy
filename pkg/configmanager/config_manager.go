@@ -5,7 +5,9 @@ package configmanager
 import (
 	"encoding/json"
 	"fmt"
+	"io/ioutil"
 	"net/http"
+	"runtime"
 	"sync"
 	"time"
 
@@ -38,6 +40,26 @@ type ConfigManager struct {
 	Config        Config
 
 	StopChan chan int
+}
+
+type Meta struct {
+	// 应用下载使用的metadata
+	BuildID              string `json:"build_id"`
+	Bucket               string `json:"bucket"`
+	Object               string `json:"object"`
+	Region               string `json:"region"`
+	GlobalServiceAddress string `json:"global_service_address"`
+	Ak                   string `json:"ak"`
+	Sk                   string `json:"sk"`
+	// 弹缩使用的metadata
+	FleetID        string `json:"fleet_id"`
+	GatewayAddress string `json:"gateway_address"`
+	ScalingGroupID string `json:"scaling_group_id"`
+}
+
+type Metadata struct {
+	InstanceType string `json:"instance_type"`
+	Meta         Meta   `json:"meta"`
 }
 
 var ConfMgr *ConfigManager
@@ -150,6 +172,10 @@ func (c *ConfigManager) fetchConfiguration() {
 }
 
 func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
+	if runtime.GOOS == "windows" {
+		return getFleetIDAndGWAddrAndScalingGroupIDFromFile()
+	}
+
 	cli := clients.NewHttpsClientWithoutCerts()
 
 	req, err := clients.NewRequest("GET",
@@ -176,6 +202,53 @@ func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 	}
 
 	return fleetIDStruct.FleetID, fleetIDStruct.GatewayAddress, fleetIDStruct.ScalingGroupID, nil
+}
+
+func getFleetIDAndGWAddrAndScalingGroupIDFromFile() (string, string, string, error) {
+	buf, err := ioutil.ReadFile("C:/config.txt")
+	if err != nil {
+		log.SugarLogger.Errorf("[config manager] getFleetIDAndGWAddrAndScalingGroupIDFromFile err:%v", err)
+	}
+
+	var fleetIDStruct struct {
+		FleetID        string `json:"fleet_id"`
+		GatewayAddress string `json:"gateway_address"`
+		ScalingGroupID string `json:"scaling_group_id"`
+	}
+
+	err = json.Unmarshal(buf, &fleetIDStruct)
+	if err != nil {
+		return "", "", "", err
+	}
+
+	return fleetIDStruct.FleetID, fleetIDStruct.GatewayAddress, fleetIDStruct.ScalingGroupID, nil
+}
+
+func GetMetaDataConfig() (*Meta, error) {
+	cli := clients.NewHttpsClientWithoutCerts()
+
+	req, err := clients.NewRequest("GET",
+		fmt.Sprintf("%s/openstack/latest/meta_data.json", config.Opts.CloudPlatformAddr),
+		map[string][]string{}, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	code, buf, _, err := clients.DoRequest(cli, req)
+	if err != nil || code != http.StatusOK {
+		return nil, fmt.Errorf("code %d or err %v", code, err)
+	}
+
+	metadata := &Metadata{}
+	log.SugarLogger.Errorf("[config manager] GetMetaDataConfig string:%v, buf:%v", string(buf), buf)
+	err = json.Unmarshal(buf, &metadata)
+	if err != nil || metadata == nil {
+		return nil, err
+	}
+
+	meta := metadata.Meta
+	log.SugarLogger.Errorf("[config manager] GetMetaDataConfig success, meta:%+v", meta)
+	return &meta, nil
 }
 
 func getInstanceID() (string, error) {
