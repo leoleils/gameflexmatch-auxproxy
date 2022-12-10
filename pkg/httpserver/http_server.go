@@ -59,7 +59,7 @@ func InitHttpServer(addr string) {
 
 		// 认证校验
 		Server.httpServer.InsertFilter("/v1/server-sessions/start", web.BeforeStatic, BeforeFilter)
-		
+
 		// register router
 		Server.httpServer.Post("/v1/server-sessions/start", StartServerSession)
 
@@ -115,6 +115,12 @@ func StartServerSession(ctx *context.Context) {
 		return
 	}
 	go func() {
+		if processmanager.ProcessMgr.IsServerSessionStarted(process, ss.ID) {
+			log.SugarLogger.Infof("[http server] process %d already stared the server session %s, start "+
+				"server session process just return", ss.PID, ss.ID)
+			return
+		}
+
 		ctx2 := context2.Background()
 		joinable := false
 		if ss.ClientSessionCreationPolicy == common.ClientSessionCreationPolicyAcceptAll {
@@ -139,6 +145,9 @@ func StartServerSession(ctx *context.Context) {
 		_, err = process.Client.OnStartServerSession(ctx2, req)
 		if err != nil {
 			log.SugarLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)
+		} else {
+			// 记录server session 已经启动过
+			processmanager.ProcessMgr.RecordServerSessionStarted(process, ss.ID)
 		}
 	}()
 

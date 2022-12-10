@@ -46,6 +46,10 @@ type Process struct {
 	Status       string
 	LogPath      []string
 	Client       processservice.ProcessGrpcSdkServiceClient
+
+	// 记录server session是否启动过
+	ServerSessionStartedMap map[string]bool
+	PMapMux                 sync.RWMutex
 }
 
 type ProcessManager struct {
@@ -291,7 +295,7 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 		curPid = ppid
 	}
 
-	log.SugarLogger.Infof("[process manager] can not fetch process or parent process by pid %d," +
+	log.SugarLogger.Infof("[process manager] can not fetch process or parent process by pid %d,"+
 		"the process is invalid", pid)
 	return nil
 }
@@ -509,4 +513,46 @@ func checkExistedProcess(processes []*Process, launchPath, parameters string) (b
 		}
 	}
 	return false, -1
+}
+
+func (p *ProcessManager) IsServerSessionStarted(process *Process, serverSessionId string) bool {
+	if nil == process {
+		log.SugarLogger.Errorf("[process manager] failed to check server session started with "+
+			"server session id: %s, process is nil", serverSessionId)
+		return false
+	}
+
+	log.SugarLogger.Infof("[process manager] check is server session started on process: %d "+
+		"server session id: %s", process.Pid, serverSessionId)
+	if process.ServerSessionStartedMap == nil {
+		process.PMapMux = sync.RWMutex{}
+		process.ServerSessionStartedMap = make(map[string]bool)
+	}
+
+	process.PMapMux.Lock()
+	defer process.PMapMux.Unlock()
+
+	isStarted, ok := process.ServerSessionStartedMap[serverSessionId]
+	return ok && isStarted
+}
+
+func (p *ProcessManager) RecordServerSessionStarted(process *Process, serverSessionId string) {
+	if nil == process {
+		log.SugarLogger.Errorf("[process manager] failed to record server session started with "+
+			"server session id: %s, process is nil", serverSessionId)
+		return
+	}
+
+	log.SugarLogger.Infof("[process manager] record server session started on process: %d "+
+		"server session id: %s", process.Pid, serverSessionId)
+	if process.ServerSessionStartedMap == nil {
+		process.PMapMux = sync.RWMutex{}
+		process.ServerSessionStartedMap = make(map[string]bool)
+	}
+
+	process.PMapMux.Lock()
+	defer process.PMapMux.Unlock()
+
+	process.ServerSessionStartedMap[serverSessionId] = true
+	return
 }
