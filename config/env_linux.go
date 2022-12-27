@@ -12,7 +12,7 @@ const (
 	ServerHmacConfFilePath = "/etc/auxproxy/security/server_hmac_conf.json"
 
 	// 应用包配置
-	BuildPathPrefix    = "/usr/local/app"
-	DownloadPathPrefix = "/usr/local/download"
-	LogPath            = "/usr/local/app/log"
+	BuildPathPrefix    = "/local/app"
+	DownloadPathPrefix = "/local/download"
+	OutputPathDir      = "/etc/auxproxy/logs"
 )

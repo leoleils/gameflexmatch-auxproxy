@@ -208,6 +208,7 @@ func getFleetIDAndGWAddrAndScalingGroupIDFromFile() (string, string, string, err
 	buf, err := ioutil.ReadFile("C:/config.txt")
 	if err != nil {
 		log.SugarLogger.Errorf("[config manager] getFleetIDAndGWAddrAndScalingGroupIDFromFile err:%v", err)
+		return "", "", "", err
 	}
 
 	var fleetIDStruct struct {
@@ -234,9 +235,22 @@ func GetMetaDataConfig() (*Meta, error) {
 		return nil, err
 	}
 
-	code, buf, _, err := clients.DoRequest(cli, req)
-	if err != nil || code != http.StatusOK {
-		return nil, fmt.Errorf("code %d or err %v", code, err)
+	var code int
+	var buf []byte
+	var reqErr error
+	reqOK := false
+	// 获取metadata参数，失败每隔2s重试一次，最多30次
+	for i := 0; i < 30; i++ {
+		code, buf, _, reqErr = clients.DoRequest(cli, req)
+		if err != nil || code != http.StatusOK {
+			time.Sleep(2 * time.Second)
+			continue
+		}
+		reqOK = true
+	}
+
+	if !reqOK {
+		return nil, fmt.Errorf("code %d or err %v, resp:%v", code, reqErr, string(buf))
 	}
 
 	metadata := &Metadata{}

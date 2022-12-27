@@ -146,7 +146,7 @@ func (g *GatewayClient) FetchConfiguration(sgID string) (*apis.InstanceConfigura
 		log.SugarLogger.Errorf("[config manager] failed to get runtime config for %v", err)
 		return nil, err
 	}
-
+	log.SugarLogger.Infof("[config manager] FetchConfiguration req %+v", req)
 	code, buf, _, err := DoRequest(g.Cli, req)
 	if err != nil {
 		log.SugarLogger.Errorf("[gateway client] failed to get runtime config status code %d error %v",
@@ -156,7 +156,7 @@ func (g *GatewayClient) FetchConfiguration(sgID string) (*apis.InstanceConfigura
 
 	if code != http.StatusOK {
 		log.SugarLogger.Errorf("[gateway client]failed to get runtime config "+
-			"status code is %d", code)
+			"status code is %d, respBuf:%v", code, string(buf))
 		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 

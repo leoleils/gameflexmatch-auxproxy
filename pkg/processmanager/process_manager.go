@@ -274,7 +274,7 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 	// 为了避免父子进程关系过深，先设置最多可以三层
 	for i := 0; i < maxLevel; i++ {
 		pro, err := ps.FindProcess(curPid)
-		if err != nil {
+		if err != nil || pro == nil {
 			log.SugarLogger.Errorf("[process manager] failed to fetch parent id for %d", pid)
 			return nil
 		}
@@ -291,7 +291,7 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 		curPid = ppid
 	}
 
-	log.SugarLogger.Infof("[process manager] can not fetch process or parent process by pid %d," +
+	log.SugarLogger.Infof("[process manager] can not fetch process or parent process by pid %d,"+
 		"the process is invalid", pid)
 	return nil
 }
@@ -432,6 +432,11 @@ func (p *ProcessManager) receiveWaitSig() {
 			// 接收到管理进程的退出信号，自动删除进程（快速退出）
 			log.SugarLogger.Infof("[process manager] received a process exit signal with pid %d", pid)
 			pro := p.GetProcess(pid)
+			if pro == nil {
+				log.SugarLogger.Infof("[process manager] the %d process have removed from process manager, "+
+					"do not need to do remove in receiveWaitSig", pid)
+				continue
+			}
 			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
 			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 			if err != nil {
