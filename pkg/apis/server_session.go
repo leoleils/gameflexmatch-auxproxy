@@ -1,6 +1,5 @@
 // Copyright (c) Huawei Technologies Co., Ltd. 2022. All rights reserved.
 
-// 服务端会话定义
 package apis
 
 type KV struct {

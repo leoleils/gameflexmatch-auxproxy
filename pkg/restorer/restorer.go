@@ -79,6 +79,12 @@ func takeOverAppProcesses() {
 	// 重新纳管是存活的节点
 	go handleExistProcesses(tobeTakeOver, &wg)
 	wg.Wait()
+	runningProcesses := processmanager.ProcessMgr.GetAllRunningProcesses()
+	log.SugarLogger.Infof("[restorer] finish to take over process, the current process size is %d",
+		len(runningProcesses))
+	for _, pro := range runningProcesses {
+		log.SugarLogger.Infof("[restorer] pid: %d, bizpid: %d", pro.Pid, pro.BizPid)
+	}
 }
 
 func handleNoExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
@@ -156,4 +162,5 @@ func handleExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
 			log.SugarLogger.Infof("[restoer] success handle existed processes %s", pro.ID)
 		}(pro)
 	}
+	selfwg.Wait()
 }
