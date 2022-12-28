@@ -47,6 +47,10 @@ type Process struct {
 	Status       string
 	LogPath      []string
 	Client       processservice.ProcessGrpcSdkServiceClient
+
+	// 记录server session是否启动过
+	ServerSessionStartedMap map[string]bool
+	PMapMux                 sync.RWMutex
 }
 
 type ProcessManager struct {
@@ -275,7 +279,7 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 	// 为了避免父子进程关系过深，先设置最多可以三层
 	for i := 0; i < maxLevel; i++ {
 		pro, err := ps.FindProcess(curPid)
-		if err != nil {
+		if err != nil || pro == nil {
 			log.SugarLogger.Errorf("[process manager] failed to fetch parent id for %d", pid)
 			return nil
 		}
@@ -372,7 +376,7 @@ func (p *ProcessManager) work() {
 			p.ProcessMux.RUnlock()
 
 			wg := sync.WaitGroup{}
-			wg.Add(len(p.Processes))
+			wg.Add(len(processCopy))
 			for _, process := range processCopy {
 				// 自管理进程
 				go func(process *Process) {
@@ -433,6 +437,14 @@ func (p *ProcessManager) receiveWaitSig() {
 			// 接收到管理进程的退出信号，自动删除进程（快速退出）
 			log.SugarLogger.Infof("[process manager] received a process exit signal with pid %d", pid)
 			pro := p.GetProcess(pid)
+			if pro == nil {
+				log.SugarLogger.Infof("[process manager] received the process PID %d exit signal , but"+
+					"the process manager do not exist the process, do not need to do remove in receiveWaitSig", pid)
+				continue
+			}
+
+			log.SugarLogger.Infof("[process manager] receive the process PID %d exist signal, processID is %s, "+
+				"start to terminated the process", pid, pro.Id)
 			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
 			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 			if err != nil {
@@ -510,4 +522,46 @@ func checkExistedProcess(processes []*Process, launchPath, parameters string) (b
 		}
 	}
 	return false, -1
+}
+
+func (p *ProcessManager) IsServerSessionStarted(process *Process, serverSessionId string) bool {
+	if nil == process {
+		log.SugarLogger.Errorf("[process manager] failed to check server session started with "+
+			"server session id: %s, process is nil", serverSessionId)
+		return false
+	}
+
+	log.SugarLogger.Infof("[process manager] check is server session started on process: %d "+
+		"server session id: %s", process.Pid, serverSessionId)
+	if process.ServerSessionStartedMap == nil {
+		process.PMapMux = sync.RWMutex{}
+		process.ServerSessionStartedMap = make(map[string]bool)
+	}
+
+	process.PMapMux.Lock()
+	defer process.PMapMux.Unlock()
+
+	isStarted, ok := process.ServerSessionStartedMap[serverSessionId]
+	return ok && isStarted
+}
+
+func (p *ProcessManager) RecordServerSessionStarted(process *Process, serverSessionId string) {
+	if nil == process {
+		log.SugarLogger.Errorf("[process manager] failed to record server session started with "+
+			"server session id: %s, process is nil", serverSessionId)
+		return
+	}
+
+	log.SugarLogger.Infof("[process manager] record server session started on process: %d "+
+		"server session id: %s", process.Pid, serverSessionId)
+	if process.ServerSessionStartedMap == nil {
+		process.PMapMux = sync.RWMutex{}
+		process.ServerSessionStartedMap = make(map[string]bool)
+	}
+
+	process.PMapMux.Lock()
+	defer process.PMapMux.Unlock()
+
+	process.ServerSessionStartedMap[serverSessionId] = true
+	return
 }

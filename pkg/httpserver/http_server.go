@@ -108,7 +108,8 @@ func StartServerSession(ctx *context.Context) {
 
 	process := processmanager.ProcessMgr.GetProcess(ss.PID)
 	if process == nil {
-		log.SugarLogger.Errorf("[http server] process manager do not exist process id %d", ss.PID)
+		log.SugarLogger.Errorf("[http server] try to start server session %s, "+
+			"but process manager do not exist process id %d", ss.ID, ss.PID)
 		errResp := errors2.NewStartServerSessionError(
 			fmt.Sprintf(" process manager do not exist process id %d", ss.PID),
 			http.StatusInternalServerError)
@@ -116,6 +117,12 @@ func StartServerSession(ctx *context.Context) {
 		return
 	}
 	go func() {
+		if processmanager.ProcessMgr.IsServerSessionStarted(process, ss.ID) {
+			log.SugarLogger.Infof("[http server] process %d already stared the server session %s, start "+
+				"server session process just return", ss.PID, ss.ID)
+			return
+		}
+
 		ctx2 := context2.Background()
 		joinable := false
 		if ss.ClientSessionCreationPolicy == common.ClientSessionCreationPolicyAcceptAll {
@@ -136,10 +143,15 @@ func StartServerSession(ctx *context.Context) {
 			},
 		}
 		log.SugarLogger.Infof("[http server] fetch process %d start call on start game "+
-			"server session", process.Pid)
+			"server session %s", process.Pid, ss.ID)
 		_, err = process.Client.OnStartServerSession(ctx2, req)
 		if err != nil {
 			log.SugarLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)
+		} else {
+			// 记录server session 已经启动过
+			processmanager.ProcessMgr.RecordServerSessionStarted(process, ss.ID)
+			log.SugarLogger.Infof("[http server] success to call on start game "+
+				"server session %s in process %d", ss.ID, process.Pid)
 		}
 	}()
 
