@@ -1,7 +1,6 @@
 package processmanager
 
 import (
-	"sync"
 	"testing"
 
 	. "github.com/smartystreets/goconvey/convey"
@@ -12,14 +11,12 @@ func TestProcessManagerServerSessionRecord(t *testing.T) {
 	// 注入假数据
 	pid := 3301
 	serverSessionId := "server-session-6890fe60-3b0a-4dca-92d2-77a80619d6ef"
-	process := &Process{
-		Pid:     pid,
-		PMapMux: sync.RWMutex{},
-	}
-	ProcessMgr.Processes = append(ProcessMgr.Processes, process)
+	ProcessMgr.Processes = append(ProcessMgr.Processes, NewProcess("/local/app/fake-server.sh",
+		"", pid))
+	process := ProcessMgr.GetProcess(pid)
 
 	Convey("record test", t, func() {
-		// 第一次没有
+		// 第一次不命中
 		isStarted := ProcessMgr.IsServerSessionStarted(process, serverSessionId)
 		So(isStarted, ShouldBeFalse)
 
