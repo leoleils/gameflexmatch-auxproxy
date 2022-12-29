@@ -29,6 +29,12 @@ const (
 	maxLevel                   = 3
 )
 
+type BasicProcessInfo struct {
+	// 启动路径的信息
+	LaunchPath string
+	Parameters string
+}
+
 type Process struct {
 	// 启动路径的信息
 	LaunchPath string
@@ -46,10 +52,33 @@ type Process struct {
 	Status       string
 	LogPath      []string
 	Client       processservice.ProcessGrpcSdkServiceClient
+
+	// 记录server session是否启动过
+	ServerSessionStartedMap map[string]bool
+	Mux                     sync.RWMutex
+}
+
+// NewProcess 传入基本信息构建Process对象，这里是构建Process的唯一入口
+func NewProcess(launchPath, Parameters string, pid int) *Process {
+	return &Process{
+		Pid:                     pid,
+		LaunchPath:              launchPath,
+		Parameters:              Parameters,
+		ServerSessionStartedMap: make(map[string]bool),
+		Mux:                     sync.RWMutex{},
+	}
+}
+
+// NewBasicProcessInfo 创建只包含launchPath和Parameters两个基本信息的对象
+func NewBasicProcessInfo(launchPath, Parameters string) *BasicProcessInfo {
+	return &BasicProcessInfo{
+		LaunchPath: launchPath,
+		Parameters: Parameters,
+	}
 }
 
 type ProcessManager struct {
-	ToBeStartedProcess []*Process
+	ToBeStartedProcess []*BasicProcessInfo
 	Processes          []*Process
 
 	ToBeStartedProcessMux sync.RWMutex
@@ -68,7 +97,7 @@ func InitProcessManager() {
 	once.Do(func() {
 		ProcessMgr = &ProcessManager{
 			ToBeStartedProcessMux: sync.RWMutex{},
-			ToBeStartedProcess:    []*Process{},
+			ToBeStartedProcess:    []*BasicProcessInfo{},
 			WaitChan:              make(chan int, 50), // concurrent process num
 			ProcessMux:            sync.RWMutex{},
 			Processes:             []*Process{},
@@ -106,10 +135,7 @@ func (p *ProcessManager) AddToBeStartedProcess(path, parameters string) {
 	p.ToBeStartedProcessMux.Lock()
 	defer p.ToBeStartedProcessMux.Unlock()
 
-	p.ToBeStartedProcess = append(p.ToBeStartedProcess, &Process{
-		LaunchPath: path,
-		Parameters: parameters,
-	})
+	p.ToBeStartedProcess = append(p.ToBeStartedProcess, NewBasicProcessInfo(path, parameters))
 
 	log.SugarLogger.Infof("[process manager] succeed to add process %s %s to be started processes", path, parameters)
 }
@@ -128,26 +154,20 @@ func (p *ProcessManager) IsProcessExisted(pid int) bool {
 	return false
 }
 
-// GetAllProcesses 返回所有process的拷贝
-func (p *ProcessManager) GetAllProcesses() []*Process {
-	var pros []*Process
+// GetAllBasicProcessInfos 返回所有process的拷贝
+func (p *ProcessManager) GetAllBasicProcessInfos() []*BasicProcessInfo {
+	var pros []*BasicProcessInfo
 
 	// both check toBeStartedProcesses and Processes
 	p.ProcessMux.RLock()
 	for _, pro := range p.Processes {
-		pros = append(pros, &Process{
-			LaunchPath: pro.LaunchPath,
-			Parameters: pro.Parameters,
-		})
+		pros = append(pros, NewBasicProcessInfo(pro.LaunchPath, pro.Parameters))
 	}
 	p.ProcessMux.RUnlock()
 
 	p.ToBeStartedProcessMux.RLock()
 	for _, pro := range p.ToBeStartedProcess {
-		pros = append(pros, &Process{
-			LaunchPath: pro.LaunchPath,
-			Parameters: pro.Parameters,
-		})
+		pros = append(pros, NewBasicProcessInfo(pro.LaunchPath, pro.Parameters))
 	}
 	p.ToBeStartedProcessMux.RUnlock()
 
@@ -171,10 +191,10 @@ func (p *ProcessManager) consistProcessByConfiguration() {
 	pcs := configmanager.ConfMgr.Config.InstanceConfig.RuntimeConfiguration.ProcessConfiguration
 	log.SugarLogger.Infof("[process manager] get config : %v", pcs)
 
-	var toBeStartedProcesses []Process
+	var toBeStartedProcesses []*BasicProcessInfo
 
 	// get to be started process, do not care about additional running process
-	existedProcesses := ProcessMgr.GetAllProcesses()
+	existedProcesses := ProcessMgr.GetAllBasicProcessInfos()
 	for _, pc := range pcs {
 		for i := 0; i < pc.ConcurrentExecutions; i++ {
 			findFlag := false
@@ -185,10 +205,7 @@ func (p *ProcessManager) consistProcessByConfiguration() {
 			if findFlag {
 				existedProcesses = append(existedProcesses[:findIndex], existedProcesses[findIndex+1:]...)
 			} else {
-				toBeStartedProcesses = append(toBeStartedProcesses, Process{
-					LaunchPath: pc.LaunchPath,
-					Parameters: pc.Parameters,
-				})
+				toBeStartedProcesses = append(toBeStartedProcesses, NewBasicProcessInfo(pc.LaunchPath, pc.Parameters))
 			}
 		}
 	}
@@ -388,7 +405,7 @@ func (p *ProcessManager) work() {
 func (p *ProcessManager) launchProcess() {
 	// start new process
 	log.SugarLogger.Infof("[process manager] luanch process")
-	var newToBeStartedPros []*Process
+	var newToBeStartedPros []*BasicProcessInfo
 	p.ToBeStartedProcessMux.Lock()
 	for _, toBeStartedPro := range p.ToBeStartedProcess {
 		cmd := exec.Command(toBeStartedPro.LaunchPath, strings.Split(toBeStartedPro.Parameters, " ")...)
@@ -406,11 +423,8 @@ func (p *ProcessManager) launchProcess() {
 		go wait(cmd, p)
 
 		p.ProcessMux.Lock()
-		p.Processes = append(p.Processes, &Process{
-			Pid:        cmd.Process.Pid,
-			LaunchPath: toBeStartedPro.LaunchPath,
-			Parameters: toBeStartedPro.Parameters,
-		})
+		p.Processes = append(p.Processes, NewProcess(toBeStartedPro.LaunchPath,
+			toBeStartedPro.Parameters, cmd.Process.Pid))
 		p.ProcessMux.Unlock()
 
 		log.SugarLogger.Infof("[process manager] start process \"%s %s\"",
@@ -507,11 +521,43 @@ func (p *ProcessManager) healthCheck(process *Process) {
 	log.SugarLogger.Infof("[process manager] suceed to update process state for %v in health check", process.Id)
 }
 
-func checkExistedProcess(processes []*Process, launchPath, parameters string) (bool, int) {
+func checkExistedProcess(processes []*BasicProcessInfo, launchPath, parameters string) (bool, int) {
 	for i, pro := range processes {
 		if pro.LaunchPath == launchPath && pro.Parameters == parameters {
 			return true, i
 		}
 	}
 	return false, -1
+}
+
+func (p *ProcessManager) IsServerSessionStarted(process *Process, serverSessionId string) bool {
+	if nil == process {
+		log.SugarLogger.Errorf("[process manager] failed to check server session started with "+
+			"server session id: %s, process is nil", serverSessionId)
+		return false
+	}
+
+	log.SugarLogger.Infof("[process manager] check is server session started on process: %d "+
+		"server session id: %s", process.Pid, serverSessionId)
+	process.Mux.RLock()
+	defer process.Mux.RUnlock()
+
+	isStarted, ok := process.ServerSessionStartedMap[serverSessionId]
+	return ok && isStarted
+}
+
+func (p *ProcessManager) RecordServerSessionStarted(process *Process, serverSessionId string) {
+	if nil == process {
+		log.SugarLogger.Errorf("[process manager] failed to record server session started with "+
+			"server session id: %s, process is nil", serverSessionId)
+		return
+	}
+
+	log.SugarLogger.Infof("[process manager] record server session started on process: %d "+
+		"server session id: %s", process.Pid, serverSessionId)
+	process.Mux.Lock()
+	defer process.Mux.Unlock()
+
+	process.ServerSessionStartedMap[serverSessionId] = true
+	return
 }

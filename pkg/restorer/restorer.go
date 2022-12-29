@@ -136,18 +136,15 @@ func handleExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
 				log.SugarLogger.Errorf("[restorer] failed to unmarshal logpath")
 				return
 			}
-			err = processmanager.ProcessMgr.TakeOverRunningProcess(&processmanager.Process{
-				LaunchPath: pro.LaunchPath,
-				Parameters: pro.Parameters,
-				Pid:        pro.PID,
-				BizPid:     pro.BizPID,
-				Id:         pro.ID,
-				Ip:         pro.PublicIP,
-				ClientPort: pro.ClientPort,
-				GrpcPort:   pro.GrpcPort,
-				Status:     pro.State,
-				LogPath:    logPath,
-			})
+			takeOverProcess := processmanager.NewProcess(pro.LaunchPath, pro.Parameters, pro.PID)
+			takeOverProcess.BizPid = pro.BizPID
+			takeOverProcess.Id = pro.ID
+			takeOverProcess.Ip = pro.PublicIP
+			takeOverProcess.ClientPort = pro.ClientPort
+			takeOverProcess.GrpcPort = pro.GrpcPort
+			takeOverProcess.Status = pro.State
+			takeOverProcess.LogPath = logPath
+			err = processmanager.ProcessMgr.TakeOverRunningProcess(takeOverProcess)
 			if err != nil {
 				log.SugarLogger.Errorf("[restorer] failed to create process to health checker for %v", err)
 				return

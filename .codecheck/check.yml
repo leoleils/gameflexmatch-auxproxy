@@ -20,7 +20,7 @@ steps:
 
 params: #指定pclint检查扫描的参数
   - name: exclude  # 排除检查
-    value: (test|sdk)   # 使用正则
+    value: (test|sdk|_test.go$|mocks)   # 使用正则
 
 tool_params:
   secsolar:
