@@ -10,7 +10,6 @@ import (
 	"github.com/pkg/errors"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 )
 
 var (
@@ -33,6 +32,8 @@ type Options struct {
 	GatewayAddr       string
 	CmdFleetId        string
 	ScalingGroupId    string
+
+	EnableBuild bool
 }
 
 type ClientHmacConfig struct {
@@ -113,7 +114,6 @@ func initHmacSettings() error {
 func getEnvString(key string, defaultValue string) string {
 	value := os.Getenv(key)
 	if value == "" {
-		log.SugarLogger.Errorf("string env %s is invalid, use default value %s", key, defaultValue)
 		value = defaultValue
 	}
 	return value

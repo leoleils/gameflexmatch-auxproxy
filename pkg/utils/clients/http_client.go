@@ -3,7 +3,9 @@
 package clients
 
 import (
+	"bytes"
 	"crypto/tls"
+	"encoding/json"
 	"io"
 	"io/ioutil"
 	"net/http"
@@ -83,6 +85,19 @@ func NewRequest(method string, path string, headers map[string][]string, body io
 
 	req.Close = true
 	return req, nil
+}
+
+// JSONEncodeRequest encode http body to json string
+func JSONEncodeRequest(method, url string, v interface{}) (*http.Request, error) {
+	if v == nil {
+		return http.NewRequest(method, url, nil)
+	}
+
+	requestBody, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	return http.NewRequest(method, url, bytes.NewReader(requestBody))
 }
 
 func doAuth(request *http.Request, ak string, sk []byte) {
