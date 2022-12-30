@@ -154,21 +154,21 @@ func (c *ConfigManager) work() {
 		case <-ticker.C:
 			c.fetchConfiguration()
 		case <-c.StopChan:
-			log.SugarLogger.Infof("[config manager] get config stopped")
+			log.RunLogger.Infof("[config manager] get config stopped")
 			return
 		}
 	}
 }
 
 func (c *ConfigManager) fetchConfiguration() {
-	log.SugarLogger.Infof("[config manager] time to check configuration (every %v)", c.Interval)
+	log.RunLogger.Infof("[config manager] time to check configuration (every %v)", c.Interval)
 	configuration, err := clients.GWClient.FetchConfiguration(ConfMgr.Config.ScalingGroupID)
 	if err != nil {
-		log.SugarLogger.Errorf("fetch configuration from gateway failed, err %v", err)
+		log.RunLogger.Errorf("fetch configuration from gateway failed, err %v", err)
 		return
 	}
 	c.Config.InstanceConfig = *configuration
-	log.SugarLogger.Infof("[config manager] has config %+v", c)
+	log.RunLogger.Infof("[config manager] has config %+v", c)
 }
 
 func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
@@ -207,7 +207,7 @@ func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 func getFleetIDAndGWAddrAndScalingGroupIDFromFile() (string, string, string, error) {
 	buf, err := ioutil.ReadFile("C:/config.txt")
 	if err != nil {
-		log.SugarLogger.Errorf("[config manager] getFleetIDAndGWAddrAndScalingGroupIDFromFile err:%v", err)
+		log.RunLogger.Errorf("[config manager] getFleetIDAndGWAddrAndScalingGroupIDFromFile err:%v", err)
 		return "", "", "", err
 	}
 
@@ -254,14 +254,14 @@ func GetMetaDataConfig() (*Meta, error) {
 	}
 
 	metadata := &Metadata{}
-	log.SugarLogger.Errorf("[config manager] GetMetaDataConfig string:%v, buf:%v", string(buf), buf)
+	log.RunLogger.Errorf("[config manager] GetMetaDataConfig string:%v, buf:%v", string(buf), buf)
 	err = json.Unmarshal(buf, &metadata)
 	if err != nil || metadata == nil {
 		return nil, err
 	}
 
 	meta := metadata.Meta
-	log.SugarLogger.Errorf("[config manager] GetMetaDataConfig success, meta:%+v", meta)
+	log.RunLogger.Errorf("[config manager] GetMetaDataConfig success, meta:%+v", meta)
 	return &meta, nil
 }
 

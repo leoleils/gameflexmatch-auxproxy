@@ -124,7 +124,7 @@ func (p *ProcessManager) TakeOverRunningProcess(process *Process) error {
 	cli := processservice.NewProcessGrpcSdkServiceClient(conn)
 	process.Client = cli
 
-	log.SugarLogger.Infof("[process manager] success take overprocess, the pid is %d and "+
+	log.RunLogger.Infof("[process manager] success take overprocess, the pid is %d and "+
 		"bizpid is %d", process.Pid, process.BizPid)
 	return nil
 
@@ -137,7 +137,7 @@ func (p *ProcessManager) AddToBeStartedProcess(path, parameters string) {
 
 	p.ToBeStartedProcess = append(p.ToBeStartedProcess, NewBasicProcessInfo(path, parameters))
 
-	log.SugarLogger.Infof("[process manager] succeed to add process %s %s to be started processes", path, parameters)
+	log.RunLogger.Infof("[process manager] succeed to add process %s %s to be started processes", path, parameters)
 }
 
 // IsProcessExisted judge if process exists
@@ -186,10 +186,10 @@ func (p *ProcessManager) GetAllRunningProcesses() []*Process {
 }
 
 func (p *ProcessManager) consistProcessByConfiguration() {
-	log.SugarLogger.Infof("[process manager] consist process, check existed processes")
+	log.RunLogger.Infof("[process manager] consist process, check existed processes")
 
 	pcs := configmanager.ConfMgr.Config.InstanceConfig.RuntimeConfiguration.ProcessConfiguration
-	log.SugarLogger.Infof("[process manager] get config : %v", pcs)
+	log.RunLogger.Infof("[process manager] get config : %v", pcs)
 
 	var toBeStartedProcesses []*BasicProcessInfo
 
@@ -211,10 +211,10 @@ func (p *ProcessManager) consistProcessByConfiguration() {
 	}
 
 	if len(toBeStartedProcesses) == 0 {
-		log.SugarLogger.Infof("[process manager] there is no any process need to be launch")
+		log.RunLogger.Infof("[process manager] there is no any process need to be launch")
 		return
 	}
-	log.SugarLogger.Infof("[process manager] such processes %v will be started", toBeStartedProcesses)
+	log.RunLogger.Infof("[process manager] such processes %v will be started", toBeStartedProcesses)
 
 	for _, toBeStartedPro := range toBeStartedProcesses {
 		ProcessMgr.AddToBeStartedProcess(toBeStartedPro.LaunchPath, toBeStartedPro.Parameters)
@@ -244,10 +244,10 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 	// 上报appgateway注册
 	res, err := registerProcess(process.Pid, process.BizPid, process.LaunchPath, process.Parameters)
 	if err != nil {
-		log.SugarLogger.Errorf("[process manager] failed to create process to gateway for %v", err)
+		log.RunLogger.Errorf("[process manager] failed to create process to gateway for %v", err)
 		return fmt.Errorf("failed to add process to gateway")
 	}
-	log.SugarLogger.Infof("[process manager] succeed to register an app process to app gateway")
+	log.RunLogger.Infof("[process manager] succeed to register an app process to app gateway")
 
 	// 上报appgateway补充process信息
 	_, err = updateProcess(clientPort, grpcPort, logPath, res.AppProcess.ID)
@@ -267,7 +267,7 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 	process.Client = cli
 	process.isRegistered = true
 
-	log.SugarLogger.Infof("[process manager] success register process, the pid is %d and "+
+	log.RunLogger.Infof("[process manager] success register process, the pid is %d and "+
 		"bizpid is %d", process.Pid, process.BizPid)
 
 	return nil
@@ -279,27 +279,27 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 	for _, process := range p.Processes {
 		if process.Pid == pid {
 			process.BizPid = pid
-			log.SugarLogger.Infof("[process manager] pid %d is auxproxy's child process", pid)
+			log.RunLogger.Infof("[process manager] pid %d is auxproxy's child process", pid)
 			return process
 		}
 	}
 
 	// 上面都没有获取到，就通过系统调用查询
 	// 判断是否是自己管理的进程的子进程
-	log.SugarLogger.Infof("[process manager] can not fetch process by pid %d, try to use parent pid", pid)
+	log.RunLogger.Infof("[process manager] can not fetch process by pid %d, try to use parent pid", pid)
 	curPid := pid
 	// 为了避免父子进程关系过深，先设置最多可以三层
 	for i := 0; i < maxLevel; i++ {
 		pro, err := ps.FindProcess(curPid)
 		if err != nil || pro == nil {
-			log.SugarLogger.Errorf("[process manager] failed to fetch parent id for %d", pid)
+			log.RunLogger.Errorf("[process manager] failed to fetch parent id for %d", pid)
 			return nil
 		}
 		ppid := pro.PPid()
 
 		for _, process := range p.Processes {
 			if process.Pid == ppid {
-				log.SugarLogger.Infof("[process manager] pid %d's parent pid %d is "+
+				log.RunLogger.Infof("[process manager] pid %d's parent pid %d is "+
 					"auxproxy's child process", pid, ppid)
 				process.BizPid = pid
 				return process
@@ -308,7 +308,7 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 		curPid = ppid
 	}
 
-	log.SugarLogger.Infof("[process manager] can not fetch process or parent process by pid %d,"+
+	log.RunLogger.Infof("[process manager] can not fetch process or parent process by pid %d,"+
 		"the process is invalid", pid)
 	return nil
 }
@@ -337,12 +337,12 @@ func (p *ProcessManager) RemoveProcess(pid int) {
 		}
 	}
 	if idx == -1 {
-		log.SugarLogger.Errorf("[process manager] remove not exist process %d", pid)
+		log.RunLogger.Errorf("[process manager] remove not exist process %d", pid)
 		return
 	}
 	p.Processes = append(p.Processes[:idx], p.Processes[idx+1:]...)
 
-	log.SugarLogger.Infof("[process manager] success remove process %d", pid)
+	log.RunLogger.Infof("[process manager] success remove process %d", pid)
 }
 
 // Work let process manager work
@@ -351,7 +351,7 @@ func (p *ProcessManager) Work() {
 
 	go p.work()
 
-	log.SugarLogger.Infof("[process manager] succeed to start process manager")
+	log.RunLogger.Infof("[process manager] succeed to start process manager")
 }
 
 // Stop 停止processmanager
@@ -372,7 +372,7 @@ func (p *ProcessManager) work() {
 		case <-p.stopCh:
 			processTicker.Stop()
 			healthCheckTicker.Stop()
-			log.SugarLogger.Infof("[process manager] stop the process manager")
+			log.RunLogger.Infof("[process manager] stop the process manager")
 			return
 		case <-processTicker.C:
 			// 先一致性配置
@@ -404,7 +404,7 @@ func (p *ProcessManager) work() {
 
 func (p *ProcessManager) launchProcess() {
 	// start new process
-	log.SugarLogger.Infof("[process manager] luanch process")
+	log.RunLogger.Infof("[process manager] luanch process")
 	var newToBeStartedPros []*BasicProcessInfo
 	p.ToBeStartedProcessMux.Lock()
 	for _, toBeStartedPro := range p.ToBeStartedProcess {
@@ -414,7 +414,7 @@ func (p *ProcessManager) launchProcess() {
 		cmd.Stderr = os.Stderr
 		err := cmd.Start()
 		if err != nil {
-			log.SugarLogger.Errorf("[process manager] failed to exec command \"%s %s\" for %v",
+			log.RunLogger.Errorf("[process manager] failed to exec command \"%s %s\" for %v",
 				toBeStartedPro.LaunchPath, toBeStartedPro.Parameters, err)
 			newToBeStartedPros = append(newToBeStartedPros, toBeStartedPro)
 			continue
@@ -427,13 +427,13 @@ func (p *ProcessManager) launchProcess() {
 			toBeStartedPro.Parameters, cmd.Process.Pid))
 		p.ProcessMux.Unlock()
 
-		log.SugarLogger.Infof("[process manager] start process \"%s %s\"",
+		log.RunLogger.Infof("[process manager] start process \"%s %s\"",
 			toBeStartedPro.LaunchPath, toBeStartedPro.Parameters)
 	}
 	p.ToBeStartedProcess = newToBeStartedPros
 	p.ToBeStartedProcessMux.Unlock()
 
-	log.SugarLogger.Infof("[process manager] launch process finish, processes %+v", p.Processes)
+	log.RunLogger.Infof("[process manager] launch process finish, processes %+v", p.Processes)
 }
 
 // 监听自己创建的进程，可以实现进程的快速退出
@@ -444,21 +444,21 @@ func (p *ProcessManager) receiveWaitSig() {
 			return
 		case pid := <-p.WaitChan:
 			// 接收到管理进程的退出信号，自动删除进程（快速退出）
-			log.SugarLogger.Infof("[process manager] received a process exit signal with pid %d", pid)
+			log.RunLogger.Infof("[process manager] received a process exit signal with pid %d", pid)
 			pro := p.GetProcess(pid)
 			if pro == nil {
-				log.SugarLogger.Infof("[process manager] the %d process have removed from process manager, "+
+				log.RunLogger.Infof("[process manager] the %d process have removed from process manager, "+
 					"do not need to do remove in receiveWaitSig", pid)
 				continue
 			}
 			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
 			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 			if err != nil {
-				log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
+				log.RunLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
 			}
 			err = clean.DeleteLogFiles(pro.LogPath)
 			if err != nil {
-				log.SugarLogger.Errorf("[health checker] failed to clean process %v logs for %v", p, err)
+				log.RunLogger.Errorf("[health checker] failed to clean process %v logs for %v", p, err)
 			}
 			p.RemoveProcess(pro.Pid)
 		}
@@ -468,7 +468,7 @@ func (p *ProcessManager) receiveWaitSig() {
 func wait(cmd *exec.Cmd, p *ProcessManager) {
 	err := cmd.Wait()
 	if err != nil {
-		log.SugarLogger.Errorf("[process manager] cmd wait error for %v", err)
+		log.RunLogger.Errorf("[process manager] cmd wait error for %v", err)
 	}
 	p.WaitChan <- cmd.Process.Pid
 }
@@ -481,7 +481,7 @@ func (p *ProcessManager) healthCheck(process *Process) {
 	res, err := process.Client.OnHealthCheck(ctx, &processservice.HealthCheckRequest{})
 	if err != nil {
 		// 无响应，打印信息，直接跳过
-		log.SugarLogger.Errorf("[process manager] health checker for process %d failed "+
+		log.RunLogger.Errorf("[process manager] health checker for process %d failed "+
 			"for %v", process.Pid, err)
 		// 如果是接管的进程，需要做下进程的探测，如果确实是挂掉了，要终止掉
 		if !process.isTakeOver {
@@ -492,11 +492,11 @@ func (p *ProcessManager) healthCheck(process *Process) {
 			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
 			_, err := clients.GWClient.UpdateProcessState(process.Id, r)
 			if err != nil {
-				log.SugarLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
+				log.RunLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
 			}
 			err = clean.DeleteLogFiles(process.LogPath)
 			if err != nil {
-				log.SugarLogger.Errorf("[health checker] failed to clean process %v logs for %v", p, err)
+				log.RunLogger.Errorf("[health checker] failed to clean process %v logs for %v", p, err)
 			}
 			p.RemoveProcess(process.Pid)
 		}
@@ -513,12 +513,12 @@ func (p *ProcessManager) healthCheck(process *Process) {
 	}
 	_, err = clients.GWClient.UpdateProcessState(process.Id, r)
 	if err != nil {
-		log.SugarLogger.Errorf("[process manager] failed to update process state for %v"+
+		log.RunLogger.Errorf("[process manager] failed to update process state for %v"+
 			" in health check", err)
 		return
 	}
 
-	log.SugarLogger.Infof("[process manager] suceed to update process state for %v in health check", process.Id)
+	log.RunLogger.Infof("[process manager] suceed to update process state for %v in health check", process.Id)
 }
 
 func checkExistedProcess(processes []*BasicProcessInfo, launchPath, parameters string) (bool, int) {
@@ -532,12 +532,12 @@ func checkExistedProcess(processes []*BasicProcessInfo, launchPath, parameters s
 
 func (p *ProcessManager) IsServerSessionStarted(process *Process, serverSessionId string) bool {
 	if nil == process {
-		log.SugarLogger.Errorf("[process manager] failed to check server session started with "+
+		log.RunLogger.Errorf("[process manager] failed to check server session started with "+
 			"server session id: %s, process is nil", serverSessionId)
 		return false
 	}
 
-	log.SugarLogger.Infof("[process manager] check is server session started on process: %d "+
+	log.RunLogger.Infof("[process manager] check is server session started on process: %d "+
 		"server session id: %s", process.Pid, serverSessionId)
 	process.Mux.RLock()
 	defer process.Mux.RUnlock()
@@ -548,12 +548,12 @@ func (p *ProcessManager) IsServerSessionStarted(process *Process, serverSessionI
 
 func (p *ProcessManager) RecordServerSessionStarted(process *Process, serverSessionId string) {
 	if nil == process {
-		log.SugarLogger.Errorf("[process manager] failed to record server session started with "+
+		log.RunLogger.Errorf("[process manager] failed to record server session started with "+
 			"server session id: %s, process is nil", serverSessionId)
 		return
 	}
 
-	log.SugarLogger.Infof("[process manager] record server session started on process: %d "+
+	log.RunLogger.Infof("[process manager] record server session started on process: %d "+
 		"server session id: %s", process.Pid, serverSessionId)
 	process.Mux.Lock()
 	defer process.Mux.Unlock()

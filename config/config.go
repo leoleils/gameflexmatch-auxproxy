@@ -12,6 +12,11 @@ import (
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils"
 )
 
+const (
+	LogLevelDebug = "debug"
+	LogLevelInfo  = "info"
+)
+
 var (
 	// Opts flag 配置项
 	Opts Options
@@ -32,6 +37,7 @@ type Options struct {
 	GatewayAddr       string
 	CmdFleetId        string
 	ScalingGroupId    string
+	LogLevel          string
 
 	EnableBuild bool
 }

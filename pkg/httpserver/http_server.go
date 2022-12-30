@@ -73,7 +73,7 @@ func BeforeFilter(ctx *context.Context) {
 	// hmac 身份认证
 	if config.ServerHmacConf.AuthEnable {
 		if err := hhmac.ValidateHmac(ctx.Request); err != nil {
-			log.SugarLogger.Infof("Validate hmac err: %+v", err)
+			log.RunLogger.Infof("Validate hmac err: %+v", err)
 			Response(ctx, http.StatusForbidden, errors2.NewAuthenticationError())
 			return
 		}
@@ -98,7 +98,7 @@ func StartServerSession(ctx *context.Context) {
 	var ss apis.ServerSession
 	err := json.Unmarshal(ctx.Input.RequestBody, &ss)
 	if err != nil {
-		log.SugarLogger.Errorf("[http server] failed to unmarshal start server session for %v", err)
+		log.RunLogger.Errorf("[http server] failed to unmarshal start server session for %v", err)
 		errResp := errors2.NewStartServerSessionError(
 			fmt.Sprintf("failed to unmarshal start server session for %v", err), http.StatusBadRequest)
 		Response(ctx, errResp.HttpCode, errResp)
@@ -107,7 +107,7 @@ func StartServerSession(ctx *context.Context) {
 
 	process := processmanager.ProcessMgr.GetProcess(ss.PID)
 	if process == nil {
-		log.SugarLogger.Errorf("[http server] process manager do not exist process id %d", ss.PID)
+		log.RunLogger.Errorf("[http server] process manager do not exist process id %d", ss.PID)
 		errResp := errors2.NewStartServerSessionError(
 			fmt.Sprintf(" process manager do not exist process id %d", ss.PID),
 			http.StatusInternalServerError)
@@ -121,7 +121,7 @@ func StartServerSession(ctx *context.Context) {
 
 func startServerSession(process *processmanager.Process, ss *apis.ServerSession) {
 	if processmanager.ProcessMgr.IsServerSessionStarted(process, ss.ID) {
-		log.SugarLogger.Infof("[http server] process %d already stared the server session %s, start "+
+		log.RunLogger.Infof("[http server] process %d already stared the server session %s, start "+
 			"server session process just return", ss.PID, ss.ID)
 		return
 	}
@@ -145,11 +145,11 @@ func startServerSession(process *processmanager.Process, ss *apis.ServerSession)
 			SessionData:       ss.SessionData,
 		},
 	}
-	log.SugarLogger.Infof("[http server] fetch process %d start call on start game "+
+	log.RunLogger.Infof("[http server] fetch process %d start call on start game "+
 		"server session", process.Pid)
 	_, err := process.Client.OnStartServerSession(ctx2, req)
 	if err != nil {
-		log.SugarLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)
+		log.RunLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)
 	} else {
 		// 记录server session 已经启动过
 		processmanager.ProcessMgr.RecordServerSessionStarted(process, ss.ID)

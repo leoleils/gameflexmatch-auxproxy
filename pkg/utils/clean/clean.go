@@ -16,7 +16,7 @@ var AbsPathPrefix = "/local/app/"
 func DeleteLogFiles(logFiles []string) error {
 	for _, logFile := range logFiles {
 		if !ValidLogFile(logFile) {
-			log.SugarLogger.Errorf("[clean] invalid log file path %s, deny to delete it", logFile)
+			log.RunLogger.Errorf("[clean] invalid log file path %s, deny to delete it", logFile)
 			continue
 		}
 		err := os.RemoveAll(logFile)

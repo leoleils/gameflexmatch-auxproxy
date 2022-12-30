@@ -19,7 +19,7 @@ type Downloader struct {
 func NewDownloader(ak, sk, endpoint, bucketName, objectKey, location string) (*Downloader, error) {
 	obsClient, err := obs.New(ak, sk, endpoint)
 	if err != nil {
-		log.SugarLogger.Infof("[downloader] NewDownloader failed, err:%v", err)
+		log.RunLogger.Infof("[downloader] NewDownloader failed, err:%v", err)
 		return nil, err
 	}
 	return &Downloader{ObsClient: obsClient, BucketName: bucketName, ObjectKey: objectKey, Location: location}, nil
@@ -31,10 +31,10 @@ func (d Downloader) CreateBucket() error {
 	input.Location = d.Location
 	_, err := d.ObsClient.CreateBucket(input)
 	if err != nil {
-		log.SugarLogger.Infof("[downloader] CreateBucket failed, err:%v", err)
+		log.RunLogger.Infof("[downloader] CreateBucket failed, err:%v", err)
 		return err
 	}
-	log.SugarLogger.Infof("[downloader] CreateBucket success")
+	log.RunLogger.Infof("[downloader] CreateBucket success")
 	return nil
 }
 
@@ -46,10 +46,10 @@ func (d Downloader) PutObject() error {
 
 	_, err := d.ObsClient.PutObject(input)
 	if err != nil {
-		log.SugarLogger.Infof("[downloader] PutObject failed, err:%v", err)
+		log.RunLogger.Infof("[downloader] PutObject failed, err:%v", err)
 		return err
 	}
-	log.SugarLogger.Infof("[downloader] PutObject success")
+	log.RunLogger.Infof("[downloader] PutObject success")
 	return nil
 }
 
@@ -60,21 +60,21 @@ func (d Downloader) GetObject() error {
 
 	output, err := d.ObsClient.GetObject(input)
 	if err != nil {
-		log.SugarLogger.Infof("[downloader] GetObject failed, err:%v", err)
+		log.RunLogger.Infof("[downloader] GetObject failed, err:%v", err)
 		return err
 	}
 	defer func() {
 		errMsg := output.Body.Close()
 		if errMsg != nil {
-			log.SugarLogger.Infof("[downloader] GetObject failed, err:%v", errMsg)
+			log.RunLogger.Infof("[downloader] GetObject failed, err:%v", errMsg)
 		}
 	}()
 	body, err := ioutil.ReadAll(output.Body)
 	if err != nil {
-		log.SugarLogger.Infof("[downloader] GetObject failed, err:%v", err)
+		log.RunLogger.Infof("[downloader] GetObject failed, err:%v", err)
 		return err
 	}
-	log.SugarLogger.Infof("[downloader] GetObject success, body:%v", body)
+	log.RunLogger.Infof("[downloader] GetObject success, body:%v", body)
 	return nil
 }
 
@@ -86,10 +86,10 @@ func (d Downloader) PutFile(filePath string) error {
 
 	_, err := d.ObsClient.PutFile(input)
 	if err != nil {
-		log.SugarLogger.Infof("[downloader] PutFile failed, err:%v", err)
+		log.RunLogger.Infof("[downloader] PutFile failed, err:%v", err)
 		return err
 	}
-	log.SugarLogger.Infof("[downloader] PutFile success")
+	log.RunLogger.Infof("[downloader] PutFile success")
 	return nil
 }
 
@@ -100,21 +100,21 @@ func (d Downloader) DeleteObject() error {
 
 	_, err := d.ObsClient.DeleteObject(input)
 	if err != nil {
-		log.SugarLogger.Infof("[downloader] DeleteObject failed, err:%v", err)
+		log.RunLogger.Infof("[downloader] DeleteObject failed, err:%v", err)
 		return err
 	}
-	log.SugarLogger.Infof("[downloader] DeleteObject success")
+	log.RunLogger.Infof("[downloader] DeleteObject success")
 	return nil
 }
 
 func (Downloader) CreateFile(filePath string) error {
 	if err := os.MkdirAll(filepath.Dir(filePath), os.ModePerm); err != nil {
-		log.SugarLogger.Infof("[downloader] CreateFile failed, err:%v", err)
+		log.RunLogger.Infof("[downloader] CreateFile failed, err:%v", err)
 		return err
 	}
 
 	if err := ioutil.WriteFile(filePath, []byte("Hello OBS from file"), os.ModePerm); err != nil {
-		log.SugarLogger.Infof("[downloader] CreateFile failed, err:%v", err)
+		log.RunLogger.Infof("[downloader] CreateFile failed, err:%v", err)
 		return err
 	}
 	return nil

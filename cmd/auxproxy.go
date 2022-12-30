@@ -3,8 +3,8 @@
 package main
 
 import (
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/buildmanager"
 	"flag"
+	"fmt"
 	"net"
 	"os"
 	"os/signal"
@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/config"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/buildmanager"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/configmanager"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/grpcserver"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/httpserver"
@@ -33,13 +34,15 @@ func init() {
 	flag.StringVar(&config.Opts.CmdFleetId, "cmd-fleet-id", "", "fleet id from cmd")
 	flag.StringVar(&config.Opts.ScalingGroupId, "scaling-group-id", "", "scaling group id from cmd")
 
+	flag.StringVar(&config.Opts.LogLevel, "log-level", config.LogLevelInfo, "log level, support "+
+		"debug and info")
 	flag.BoolVar(&config.Opts.EnableBuild, "enable-build-download", false, "build download enable")
 }
 
 // ReturnErr return when err is not nil
 func ReturnErr(err error) {
 	if err != nil {
-		log.SugarLogger.Errorf("auxproxy init failed for %v\n", err)
+		fmt.Printf("auxproxy init failed for %v\n", err)
 		os.Exit(1)
 	}
 }
@@ -47,6 +50,7 @@ func ReturnErr(err error) {
 func main() {
 	flag.Parse()
 
+	ReturnErr(log.InitLog())
 	ReturnErr(security.InitSccKey())
 	ReturnErr(config.Init())
 	ReturnErr(hhmac.InitHMACKey())
@@ -62,13 +66,13 @@ func main() {
 	// 2. init config manager
 	_, p, err := net.SplitHostPort(config.Opts.AuxProxyAddr)
 	if err != nil {
-		log.SugarLogger.Errorf("[main] invalid auxproxy addr %s", config.Opts.AuxProxyAddr)
+		log.RunLogger.Errorf("[main] invalid auxproxy addr %s", config.Opts.AuxProxyAddr)
 		return
 	}
-	log.SugarLogger.Infof("auxproxyaddr %s, port %s", config.Opts.AuxProxyAddr, p)
+	log.RunLogger.Infof("auxproxyaddr %s, port %s", config.Opts.AuxProxyAddr, p)
 	err = configmanager.InitConfigManager(60 * time.Second) // default config fetch interval
 	if err != nil {
-		log.SugarLogger.Errorf("[main] failed to init config manager for %v", err)
+		log.RunLogger.Errorf("[main] failed to init config manager for %v", err)
 		return
 	}
 

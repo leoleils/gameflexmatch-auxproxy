@@ -55,14 +55,14 @@ func Init() error {
 	if !config.Opts.EnableBuild {
 		return nil
 	}
-	log.SugarLogger.Errorf("[main] start init build manager.")
+	log.RunLogger.Errorf("[main] start init build manager.")
 
 	var err error
 	// 获取MetaData
 	meta := &configmanager.Meta{}
 	meta, err = configmanager.GetMetaDataConfig()
 	if err != nil {
-		log.SugarLogger.Infof("[build manager] GetMetaDataConfig failed, err:%v", err)
+		log.RunLogger.Infof("[build manager] GetMetaDataConfig failed, err:%v", err)
 	}
 	build := &BuildInfo{
 		BuildID:              meta.BuildID,
@@ -78,35 +78,35 @@ func Init() error {
 	// 创建下载目录和应用目录
 	err = CreateBuildDocument(build)
 	if err != nil {
-		log.SugarLogger.Infof("[build manager] CreateBuildDocument failed, err:%v", err)
+		log.RunLogger.Infof("[build manager] CreateBuildDocument failed, err:%v", err)
 		return err
 	}
 
 	// 下载obs压缩包
 	err = DownloadBuild(build, meta.Ak, meta.Sk)
 	if err != nil {
-		log.SugarLogger.Infof("[build manager] DownloadBuild failed, err:%v", err)
+		log.RunLogger.Infof("[build manager] DownloadBuild failed, err:%v", err)
 		return err
 	}
 
 	// 检查压缩包是否生成完成，未完成则再等待一会儿
 	zipReady := checkZipReady(build)
 	if !zipReady {
-		log.SugarLogger.Infof("[build manager] checkZipReady failed, build:%v", build.BuildID)
+		log.RunLogger.Infof("[build manager] checkZipReady failed, build:%v", build.BuildID)
 		return fmt.Errorf("check zip not ready")
 	}
 
 	// 解压应用包到运行路径下
 	err = UnzipBuild(build)
 	if err != nil {
-		log.SugarLogger.Infof("[build manager] UnzipBuild failed, err:%v", err)
+		log.RunLogger.Infof("[build manager] UnzipBuild failed, err:%v", err)
 		return err
 	}
 
 	// 回调解压结果
 	err = sendBuildStateToFleetManager(build, BuildHandleSuccess, Complete)
 	if err != nil {
-		log.SugarLogger.Infof("[build manager] sendBuildStateToFleetManager failed, err:%v", err)
+		log.RunLogger.Infof("[build manager] sendBuildStateToFleetManager failed, err:%v", err)
 		return err
 	}
 	return nil
@@ -118,12 +118,12 @@ func checkZipReady(build *BuildInfo) bool {
 	for {
 		select {
 		case <-timeout:
-			log.SugarLogger.Infof("[build manager] checkZipReady failed, time out")
+			log.RunLogger.Infof("[build manager] checkZipReady failed, time out")
 			return false
 		default:
 			_, err := os.Stat(build.DownloadPath + "/" + build.FileName)
 			if err == nil {
-				log.SugarLogger.Infof("[build manager] checkZipReady success")
+				log.RunLogger.Infof("[build manager] checkZipReady success")
 				return true
 			}
 		}
@@ -153,7 +153,7 @@ func sendBuildStateToFleetManager(build *BuildInfo, result int, state string) er
 		return fmt.Errorf("code %d or err %v", code, err1)
 	}
 
-	log.SugarLogger.Errorf("[build manager] sendBuildStateToFleetManager success, build:%v, state:%v", build, state)
+	log.RunLogger.Errorf("[build manager] sendBuildStateToFleetManager success, build:%v, state:%v", build, state)
 	return nil
 }
 
@@ -176,14 +176,14 @@ func DownloadBuild(build *BuildInfo, ak, sk string) error {
 	// 指定分段下载时的最大并发数
 	input.TaskNum = 5
 
-	log.SugarLogger.Infof("[build manager] DownloadBuild %v start, build:%+v", build.BuildID, build)
+	log.RunLogger.Infof("[build manager] DownloadBuild %v start, build:%+v", build.BuildID, build)
 	output, err := d.ObsClient.DownloadFile(input)
 	if err != nil {
-		log.SugarLogger.Errorf("[build manager] DownloadBuild %v failed, output:%v, err:%v",
+		log.RunLogger.Errorf("[build manager] DownloadBuild %v failed, output:%v, err:%v",
 			build.BuildID, output, err)
 		return err
 	}
-	log.SugarLogger.Infof("[build manager] DownloadBuild %v success, requestID:%v",
+	log.RunLogger.Infof("[build manager] DownloadBuild %v success, requestID:%v",
 		build.BuildID, output.RequestId)
 	return nil
 }
@@ -194,7 +194,7 @@ func CreateBuildDocument(build *BuildInfo) error {
 	build.DownloadPath = config.DownloadPathPrefix + "/" + build.BuildID
 	err = os.MkdirAll(build.DownloadPath, os.ModePerm)
 	if err != nil {
-		log.SugarLogger.Infof("[build manager] create download document failed, err:%v, downloadPath:%v",
+		log.RunLogger.Infof("[build manager] create download document failed, err:%v, downloadPath:%v",
 			err, build.DownloadPath)
 		return err
 	}
@@ -203,7 +203,7 @@ func CreateBuildDocument(build *BuildInfo) error {
 	build.BuildPath = config.BuildPathPrefix
 	err = os.MkdirAll(build.BuildPath, os.ModePerm)
 	if err != nil {
-		log.SugarLogger.Infof("[build manager] create build document failed, err:%v, buildPath:%v",
+		log.RunLogger.Infof("[build manager] create build document failed, err:%v, buildPath:%v",
 			err, build.BuildPath)
 		return err
 	}
@@ -216,12 +216,12 @@ func UnzipBuild(build *BuildInfo) error {
 	zipReader, err := zip.OpenReader(build.DownloadPath + "/" + build.FileName)
 	defer zipReader.Close()
 	if err != nil {
-		log.SugarLogger.Infof("[build manager] unzip build file failed, err:%v, buildinfo:%v",
+		log.RunLogger.Infof("[build manager] unzip build file failed, err:%v, buildinfo:%v",
 			err, build)
 		return err
 	}
 	if len(zipReader.File) > MaxFileNum {
-		log.SugarLogger.Infof("[build manager] unzip build file failed, zip file num:%v is over limit:%v",
+		log.RunLogger.Infof("[build manager] unzip build file failed, zip file num:%v is over limit:%v",
 			len(zipReader.File), MaxFileNum)
 		return fmt.Errorf("too many file will be unzip")
 	}
@@ -246,21 +246,21 @@ func UnzipBuild(build *BuildInfo) error {
 		}
 		_, err = io.CopyN(f, fileReader, int64(file.UncompressedSize64))
 		if err != nil {
-			log.SugarLogger.Infof("[build manager] UnzipBuild failed, io.CopyN err:%v", err)
+			log.RunLogger.Infof("[build manager] UnzipBuild failed, io.CopyN err:%v", err)
 			return err
 		}
 		err = f.Close()
 		if err != nil {
-			log.SugarLogger.Infof("[build manager] UnzipBuild failed, f.Close err:%v", err)
+			log.RunLogger.Infof("[build manager] UnzipBuild failed, f.Close err:%v", err)
 			return err
 		}
 		err = fileReader.Close()
 		if err != nil {
-			log.SugarLogger.Infof("[build manager] UnzipBuild failed, fileReader.Close err:%v", err)
+			log.RunLogger.Infof("[build manager] UnzipBuild failed, fileReader.Close err:%v", err)
 			return err
 		}
 	}
-	log.SugarLogger.Infof("[build manager] UnzipBuild %v success", build.BuildID)
+	log.RunLogger.Infof("[build manager] UnzipBuild %v success", build.BuildID)
 	return nil
 }
 

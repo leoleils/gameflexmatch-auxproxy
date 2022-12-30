@@ -15,5 +15,5 @@ const (
 	// 应用包配置
 	BuildPathPrefix    = "C:/local/app"
 	DownloadPathPrefix = "C:/download"
-	OutputPathDir      = "C:/Program Files/auxproxy/logs"
+	RunLoggerPath      = "C:/Program Files/auxproxy/log/run.log"
 )

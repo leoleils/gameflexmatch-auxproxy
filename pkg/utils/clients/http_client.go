@@ -56,11 +56,11 @@ func NewHttpsClient(localKey string) *Client {
 	if hhmac.HmacLocalSker.EnableAuth(localKey) {
 		ak, err := hhmac.HmacLocalSker.GetAk(localKey)
 		if err != nil {
-			log.SugarLogger.Errorf("local key %s's ak is not exist", localKey)
+			log.RunLogger.Errorf("local key %s's ak is not exist", localKey)
 		}
 		sk, err := hhmac.HmacLocalSker.GetSk(localKey)
 		if err != nil {
-			log.SugarLogger.Errorf("local key %s's sk is not exist", localKey)
+			log.RunLogger.Errorf("local key %s's sk is not exist", localKey)
 		}
 		client.ak = ak
 		client.sk = sk
@@ -103,7 +103,7 @@ func JSONEncodeRequest(method, url string, v interface{}) (*http.Request, error)
 func doAuth(request *http.Request, ak string, sk []byte) {
 	err := hhmac.RequestSignHmac(request, ak, sk)
 	if err != nil {
-		log.SugarLogger.Error("Req sign hmac err: %+v", err)
+		log.RunLogger.Errorf("Req sign hmac err: %+v", err)
 		return
 	}
 }
@@ -119,7 +119,7 @@ func DoRequest(client *Client, request *http.Request) (code int, buf []byte, res
 	for retry := 0; retry < 3; retry++ {
 		resp, err = client.Do(request)
 		if err != nil {
-			log.SugarLogger.Errorf("Do request failed, retry: %d, error: %s", retry, err.Error())
+			log.RunLogger.Errorf("Do request failed, retry: %d, error: %s", retry, err.Error())
 			time.Sleep(1 * time.Second)
 		} else {
 			break
@@ -139,7 +139,7 @@ func DoRequest(client *Client, request *http.Request) (code int, buf []byte, res
 	respHeader = resp.Header
 	buf, err = ioutil.ReadAll(resp.Body)
 	if err != nil {
-		log.SugarLogger.Errorf("Failed to read resp body with error: %s", err.Error())
+		log.RunLogger.Errorf("Failed to read resp body with error: %s", err.Error())
 	}
 	return
 }

@@ -12,5 +12,6 @@ require (
 	golang.org/x/crypto v0.0.0-20220525230936-793ad666bf5e // indirect
 	google.golang.org/grpc v1.45.0
 	google.golang.org/protobuf v1.26.0
+	gopkg.in/natefinch/lumberjack.v2 v2.0.1-0.20190411184413-94d9e492cc53-cloudmnet.1
 	huaweicloud.com/esdk-obs-go/obs/v3 v3.20.11
 )
