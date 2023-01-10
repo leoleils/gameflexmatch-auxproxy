@@ -31,9 +31,7 @@ func takeOverAppProcesses() {
 	}
 
 	// 识别error/activating/active的节点中已经是不存在的进程，加入到terminating中等待后续处理
-	processes := resp.AppProcesses
-	tobeTerminate := make([]apis.AppProcess, 0)
-	tobeTakeOver := make([]apis.AppProcess, 0)
+	processes, tobeTerminate, tobeTakeOver := resp.AppProcesses, make([]apis.AppProcess, 0), make([]apis.AppProcess, 0)
 	for _, process := range processes {
 		if process.State == common.AppProcessStateTerminated {
 			continue
@@ -72,16 +70,14 @@ func takeOverAppProcesses() {
 
 	var wg sync.WaitGroup
 	wg.Add(2) // 2种类型的数据
-	// 处理terminating状态的节点
-	// 状态不为terminated的设置状态为terminated
+	// 处理terminating状态的节点,状态不为terminated的设置状态为terminated
 	go handleNoExistProcesses(tobeTerminate, &wg)
 
 	// 重新纳管是存活的节点
 	go handleExistProcesses(tobeTakeOver, &wg)
 	wg.Wait()
 	runningProcesses := processmanager.ProcessMgr.GetAllRunningProcesses()
-	log.SugarLogger.Infof("[restorer] finish to take over process, the current process size is %d",
-		len(runningProcesses))
+	log.SugarLogger.Infof("[restorer] finish to take over process, the current process size is %d", len(runningProcesses))
 	for _, pro := range runningProcesses {
 		log.SugarLogger.Infof("[restorer] pid: %d, bizpid: %d", pro.Pid, pro.BizPid)
 	}
