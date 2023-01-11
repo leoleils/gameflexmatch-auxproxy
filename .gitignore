@@ -1,5 +1,5 @@
 .idea
-.vscode
 ./vendor
 cmd/cmd.exe
 cmd/cmd
+.vscode

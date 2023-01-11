@@ -108,43 +108,54 @@ func StartServerSession(ctx *context.Context) {
 
 	process := processmanager.ProcessMgr.GetProcess(ss.PID)
 	if process == nil {
-		log.SugarLogger.Errorf("[http server] process manager do not exist process id %d", ss.PID)
+		log.SugarLogger.Errorf("[http server] try to start server session %s, "+
+			"but process manager do not exist process id %d", ss.ID, ss.PID)
 		errResp := errors2.NewStartServerSessionError(
-			fmt.Sprintf(" process manager do not exist process id %d", ss.PID),
-			http.StatusInternalServerError)
+			fmt.Sprintf(" process manager do not exist process id %d", ss.PID), http.StatusInternalServerError)
 		Response(ctx, errResp.HttpCode, errResp)
 		return
 	}
-	go func() {
-		ctx2 := context2.Background()
-		joinable := false
-		if ss.ClientSessionCreationPolicy == common.ClientSessionCreationPolicyAcceptAll {
-			joinable = true
-		}
-		gameProperties := cover2GameProperties(ss.SessionProperties)
-		req := &processservice.StartServerSessionRequest{
-			ServerSession: &processservice.ServerSession{
-				ServerSessionId:   ss.ID,
-				FleetId:           ss.FleetID,
-				Name:              ss.Name,
-				MaxClients:        int32(ss.MaxClientSessionNum),
-				Joinable:          joinable,
-				SessionProperties: gameProperties,
-				Port:              int32(ss.ClientPort),
-				IpAddress:         ss.PublicIP,
-				SessionData:       ss.SessionData,
-			},
-		}
-		log.SugarLogger.Infof("[http server] fetch process %d start call on start game "+
-			"server session", process.Pid)
-		_, err = process.Client.OnStartServerSession(ctx2, req)
-		if err != nil {
-			log.SugarLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)
-		}
-	}()
+	go toStartServerSession(process, ss)
 
 	ctx.Output.SetStatus(http.StatusOK)
 
+}
+
+func toStartServerSession(process *processmanager.Process, ss apis.ServerSession) {
+	if processmanager.ProcessMgr.IsServerSessionStarted(process, ss.ID) {
+		log.SugarLogger.Infof("[http server] process %d already stared the server session %s, start "+
+			"server session process just return", ss.PID, ss.ID)
+		return
+	}
+
+	ctx2 := context2.Background()
+	joinable := false
+	if ss.ClientSessionCreationPolicy == common.ClientSessionCreationPolicyAcceptAll {
+		joinable = true
+	}
+	gameProperties := cover2GameProperties(ss.SessionProperties)
+	req := &processservice.StartServerSessionRequest{
+		ServerSession: &processservice.ServerSession{
+			ServerSessionId:   ss.ID,
+			FleetId:           ss.FleetID,
+			Name:              ss.Name,
+			MaxClients:        int32(ss.MaxClientSessionNum),
+			Joinable:          joinable,
+			SessionProperties: gameProperties,
+			Port:              int32(ss.ClientPort),
+			IpAddress:         ss.PublicIP,
+			SessionData:       ss.SessionData,
+		},
+	}
+	log.SugarLogger.Infof("[http server] fetch process %d start call on start game server session %s", process.Pid, ss.ID)
+	_, err := process.Client.OnStartServerSession(ctx2, req)
+	if err != nil {
+		log.SugarLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)
+	} else {
+		// 记录server session 已经启动过
+		processmanager.ProcessMgr.RecordServerSessionStarted(process, ss.ID)
+		log.SugarLogger.Infof("[http server] success to call on start game server session %s in process %d", ss.ID, process.Pid)
+	}
 }
 
 func cover2GameProperties(ssProperties []apis.KV) []*processservice.SessionProperty {
