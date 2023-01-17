@@ -20,6 +20,11 @@ const (
 	httpStringLen = 2
 )
 
+const (
+	LogLevelDebug = "debug"
+	LogLevelInfo  = "info"
+)
+
 var (
 	// Opts flag 配置项
 	Opts Options
@@ -40,6 +45,9 @@ type Options struct {
 	GatewayAddr       string
 	CmdFleetId        string
 	ScalingGroupId    string
+	LogLevel          string
+
+	EnableBuild bool
 }
 
 type ClientHmacConfig struct {
@@ -120,7 +128,6 @@ func initHmacSettings() error {
 func getEnvString(key string, defaultValue string) string {
 	value := os.Getenv(key)
 	if value == "" {
-		log.SugarLogger.Errorf("string env %s is invalid, use default value %s", key, defaultValue)
 		value = defaultValue
 	}
 	return value

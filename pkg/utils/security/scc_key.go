@@ -12,13 +12,13 @@ import (
 
 // InitSccKey init scc key
 func InitSccKey() error {
-	log.SugarLogger.Infof("start to init scc key")
+	log.RunLogger.Infof("start to init scc key")
 	if err := cryptoapi.Initialize(config.SccConfigPath); err != nil {
-		log.SugarLogger.Errorf("init scc key err for %v", err)
+		log.RunLogger.Errorf("init scc key err for %v", err)
 		return err
 	}
 
-	log.SugarLogger.Infof("finish init scc key")
+	log.RunLogger.Infof("finish init scc key")
 	return nil
 }
 
