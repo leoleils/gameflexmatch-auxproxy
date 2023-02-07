@@ -13,7 +13,6 @@ import (
 	"github.com/pkg/errors"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 )
 
 const (
@@ -48,6 +47,7 @@ type Options struct {
 	LogLevel          string
 
 	EnableBuild bool
+	EnableTest	bool
 }
 
 type ClientHmacConfig struct {

@@ -38,6 +38,7 @@ func init() {
 	flag.StringVar(&config.Opts.LogLevel, "log-level", config.LogLevelInfo, "log level, support "+
 		"debug and info")
 	flag.BoolVar(&config.Opts.EnableBuild, "enable-build-download", false, "build download enable")
+	flag.BoolVar(&config.Opts.EnableTest, "enable-test-mode", false, "test enable")
 }
 
 // ReturnErr return when err is not nil
@@ -52,6 +53,12 @@ func main() {
 	flag.Parse()
 
 	ReturnErr(log.InitLog())
+
+	if config.Opts.EnableTest {
+		log.RunLogger.Infof("Start auxproxy success")
+		return
+	}
+	
 	ReturnErr(security.InitSccKey())
 	ReturnErr(config.Init())
 	ReturnErr(hhmac.InitHMACKey())

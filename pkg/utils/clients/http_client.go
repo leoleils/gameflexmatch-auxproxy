@@ -6,7 +6,6 @@ package clients
 import (
 	"crypto/tls"
 	"bytes"
-	"crypto/tls"
 	"encoding/json"
 	"io"
 	"io/ioutil"
