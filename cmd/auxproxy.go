@@ -22,7 +22,6 @@ import (
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/clients"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/security"
 )
 
 func init() {
@@ -39,6 +38,8 @@ func init() {
 		"debug and info")
 	flag.BoolVar(&config.Opts.EnableBuild, "enable-build-download", false, "build download enable")
 	flag.BoolVar(&config.Opts.EnableTest, "enable-test-mode", false, "test enable")
+	flag.StringVar(&config.Opts.GCMKey, "gcm-key", "", "gcm decode or encode key")
+	flag.StringVar(&config.Opts.GCMNonce, "gcm-nonce", "", "gcm decode or encode nonce")
 }
 
 // ReturnErr return when err is not nil
@@ -58,8 +59,6 @@ func main() {
 		log.RunLogger.Infof("Start auxproxy success")
 		return
 	}
-	
-	ReturnErr(security.InitSccKey())
 	ReturnErr(config.Init())
 	ReturnErr(hhmac.InitHMACKey())
 	// 如果命令行启用了应用下载功能，下载完成后直接结束进程

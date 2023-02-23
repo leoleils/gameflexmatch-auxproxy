@@ -6,7 +6,6 @@ package config
 import (
 	"fmt"
 	"io/ioutil"
-	"os"
 	"strconv"
 	"strings"
 
@@ -48,6 +47,9 @@ type Options struct {
 
 	EnableBuild bool
 	EnableTest	bool
+
+	GCMKey				string
+	GCMNonce			string
 }
 
 type ClientHmacConfig struct {
@@ -123,12 +125,4 @@ func initHmacSettings() error {
 		return errors.New("unmarshal env ServerHmacConf err")
 	}
 	return nil
-}
-
-func getEnvString(key string, defaultValue string) string {
-	value := os.Getenv(key)
-	if value == "" {
-		value = defaultValue
-	}
-	return value
 }
