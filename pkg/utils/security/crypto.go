@@ -43,8 +43,14 @@ func GCM_Encrypt(plaintextStr string, key string, nonce string) (string, error) 
 // gcm模式解密，解密使用base64编码的密文
 func GCM_Decrypt(ciphertextStr string, key string, nonce string) (string, error) {
 	// 将密文,密钥和生成的随机数转换为字节切片
-	ciphertext, _ := base64.RawURLEncoding.DecodeString(ciphertextStr)
-	nonceByte, _ := base64.RawURLEncoding.DecodeString(nonce)
+	ciphertext, err := base64.RawURLEncoding.DecodeString(ciphertextStr)
+	if err != nil {
+		return "", err
+	}
+	nonceByte, err := base64.RawURLEncoding.DecodeString(nonce)
+	if err != nil {
+		return "", err
+	}
 	keyByte := []byte(key)
 
 	// 创建加密分组
