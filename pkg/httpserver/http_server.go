@@ -110,8 +110,7 @@ func StartServerSession(ctx *context.Context) {
 	if process == nil {
 		log.RunLogger.Errorf("[http server] process manager do not exist process id %d", ss.PID)
 		errResp := errors2.NewStartServerSessionError(
-			fmt.Sprintf(" process manager do not exist process id %d", ss.PID),
-			http.StatusInternalServerError)
+			fmt.Sprintf(" process manager do not exist process id %d", ss.PID), http.StatusInternalServerError)
 		Response(ctx, errResp.HttpCode, errResp)
 		return
 	}
