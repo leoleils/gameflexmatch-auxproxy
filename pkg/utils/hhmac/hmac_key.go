@@ -4,11 +4,10 @@
 package hhmac
 
 import (
-	"cryptoapi"
-
 	"github.com/pkg/errors"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/config"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/security"
 )
 
 var (
@@ -45,7 +44,7 @@ func newHmacKeyStore() (StoreSker, error) {
 	storeKeys := config.ServerHmacConf.Keys
 
 	for _, entry := range storeKeys {
-		sk, err := cryptoapi.Decrypt(string(entry.SKCypher))
+		sk, err := security.GCM_Decrypt(string(entry.SKCypher), config.Opts.GCMKey, config.Opts.GCMNonce)
 		if err != nil {
 			return nil, errors.New("decrypt err")
 		}
@@ -64,7 +63,7 @@ func newHmacLocalKey() (LocalSker, error) {
 	// eg: 通过如下方式，加入访问远端服务的 hmac秘钥 信息
 	agwKey := localKeyEntrys[LocalKeyAGW]
 	if agwKey.Enable {
-		sk, err := cryptoapi.Decrypt(string(agwKey.SKCypher))
+		sk, err := security.GCM_Decrypt(string(agwKey.SKCypher), config.Opts.GCMKey, config.Opts.GCMNonce)
 		if err != nil {
 			return nil, errors.New("decrypt err")
 		}
