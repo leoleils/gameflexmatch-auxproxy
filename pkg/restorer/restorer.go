@@ -26,7 +26,7 @@ func takeOverAppProcesses() {
 	// 从gateway获取本节点非terminated的节点
 	resp, err := clients.GWClient.ListProcesses(configmanager.ConfMgr.Config.InstanceID)
 	if err != nil {
-		log.SugarLogger.Errorf("[restorer] failed to fetch all processes for %s", err)
+		log.RunLogger.Errorf("[restorer] failed to fetch all processes for %s", err)
 		return
 	}
 
@@ -45,7 +45,7 @@ func takeOverAppProcesses() {
 		if process.PID == process.BizPID {
 			pro, err := ps.FindProcess(process.PID)
 			if err != nil || pro == nil {
-				log.SugarLogger.Errorf("[restore] failed to find process %d, err %s or no exist", process.PID, err)
+				log.RunLogger.Errorf("[restore] failed to find process %d, err %s or no exist", process.PID, err)
 				tobeTerminate = append(tobeTerminate, process)
 				continue
 			} else {
@@ -54,13 +54,13 @@ func takeOverAppProcesses() {
 		} else {
 			pro, err := ps.FindProcess(process.PID)
 			if err != nil || pro == nil {
-				log.SugarLogger.Errorf("[restore] failed to find process %d, err %s or no exist", process.PID, err)
+				log.RunLogger.Errorf("[restore] failed to find process %d, err %s or no exist", process.PID, err)
 				tobeTerminate = append(tobeTerminate, process)
 				continue
 			}
 			pro, err = ps.FindProcess(process.BizPID)
 			if err != nil || pro == nil {
-				log.SugarLogger.Errorf("[restore] failed to find process %d, err %s or no exist", process.BizPID, err)
+				log.RunLogger.Errorf("[restore] failed to find process %d, err %s or no exist", process.BizPID, err)
 				tobeTerminate = append(tobeTerminate, process)
 				continue
 			}
@@ -76,21 +76,16 @@ func takeOverAppProcesses() {
 	// 重新纳管是存活的节点
 	go handleExistProcesses(tobeTakeOver, &wg)
 	wg.Wait()
-	runningProcesses := processmanager.ProcessMgr.GetAllRunningProcesses()
-	log.SugarLogger.Infof("[restorer] finish to take over process, the current process size is %d", len(runningProcesses))
-	for _, pro := range runningProcesses {
-		log.SugarLogger.Infof("[restorer] pid: %d, bizpid: %d", pro.Pid, pro.BizPid)
-	}
 }
 
 func handleNoExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
 	defer wg.Done()
 
 	if len(processes) == 0 {
-		log.SugarLogger.Infof("[restorer] there no any process need to terminated")
+		log.RunLogger.Infof("[restorer] there no any process need to terminated")
 		return
 	} else {
-		log.SugarLogger.Infof("[restorer] start to handle terminate process")
+		log.RunLogger.Infof("[restorer] start to handle terminate process")
 	}
 
 	// 直接设置状态为Terminated
@@ -105,11 +100,11 @@ func handleNoExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
 			}
 			_, err := clients.GWClient.UpdateProcessState(pro.ID, r)
 			if err != nil {
-				log.SugarLogger.Errorf("[restorer] failed to update process %s state to %s for "+
+				log.RunLogger.Errorf("[restorer] failed to update process %s state to %s for "+
 					"%v", pro.ID, common.AppProcessStateTerminated, err)
 				return
 			}
-			log.SugarLogger.Infof("[restorer] suceed to update process %s to state %s ",
+			log.RunLogger.Infof("[restorer] suceed to update process %s to state %s ",
 				pro.ID, common.AppProcessStateTerminated)
 		}(pro)
 	}
@@ -122,10 +117,10 @@ func handleExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
 	defer wg.Done()
 
 	if len(processes) == 0 {
-		log.SugarLogger.Infof("[restorer] there no any process need to take over")
+		log.RunLogger.Infof("[restorer] there no any process need to take over")
 		return
 	} else {
-		log.SugarLogger.Infof("[restorer] start to handle take over process")
+		log.RunLogger.Infof("[restorer] start to handle take over process")
 	}
 
 	var selfwg sync.WaitGroup
@@ -136,27 +131,23 @@ func handleExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
 			var logPath []string
 			err := json.Unmarshal([]byte(pro.LogPath), &logPath)
 			if err != nil {
-				log.SugarLogger.Errorf("[restorer] failed to unmarshal logpath")
+				log.RunLogger.Errorf("[restorer] failed to unmarshal logpath")
 				return
 			}
-			err = processmanager.ProcessMgr.TakeOverRunningProcess(&processmanager.Process{
-				LaunchPath: pro.LaunchPath,
-				Parameters: pro.Parameters,
-				Pid:        pro.PID,
-				BizPid:     pro.BizPID,
-				Id:         pro.ID,
-				Ip:         pro.PublicIP,
-				ClientPort: pro.ClientPort,
-				GrpcPort:   pro.GrpcPort,
-				Status:     pro.State,
-				LogPath:    logPath,
-			})
+			takeOverProcess := processmanager.NewProcess(pro.LaunchPath, pro.Parameters, pro.PID)
+			takeOverProcess.BizPid = pro.BizPID
+			takeOverProcess.Id = pro.ID
+			takeOverProcess.Ip = pro.PublicIP
+			takeOverProcess.ClientPort = pro.ClientPort
+			takeOverProcess.GrpcPort = pro.GrpcPort
+			takeOverProcess.Status = pro.State
+			takeOverProcess.LogPath = logPath
+			err = processmanager.ProcessMgr.TakeOverRunningProcess(takeOverProcess)
 			if err != nil {
-				log.SugarLogger.Errorf("[restorer] failed to create process to health checker for %v", err)
+				log.RunLogger.Errorf("[restorer] failed to create process to health checker for %v", err)
 				return
 			}
-			log.SugarLogger.Infof("[restoer] success handle existed processes %s", pro.ID)
+			log.RunLogger.Infof("[restoer] success handle existed processes %s", pro.ID)
 		}(pro)
 	}
-	selfwg.Wait()
 }

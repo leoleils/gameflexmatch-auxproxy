@@ -199,7 +199,7 @@ func hmacSign(data string, secret []byte) string {
 	h := hmac.New(sha256.New, secret)
 	_, err := h.Write([]byte(data))
 	if err != nil {
-		log.SugarLogger.Error("Write data to hash err")
+		log.RunLogger.Errorf("Write data to hash err")
 		return ""
 	}
 	return base64.StdEncoding.EncodeToString(h.Sum(nil))
