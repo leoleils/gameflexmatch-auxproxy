@@ -6,7 +6,9 @@ package configmanager
 import (
 	"encoding/json"
 	"fmt"
+	"io/ioutil"
 	"net/http"
+	"runtime"
 	"sync"
 	"time"
 
@@ -39,6 +41,26 @@ type ConfigManager struct {
 	Config        Config
 
 	StopChan chan int
+}
+
+type Meta struct {
+	// 应用下载使用的metadata
+	BuildID              string `json:"build_id"`
+	Bucket               string `json:"bucket"`
+	Object               string `json:"object"`
+	Region               string `json:"region"`
+	GlobalServiceAddress string `json:"global_service_address"`
+	Ak                   string `json:"ak"`
+	Sk                   string `json:"sk"`
+	// 弹缩使用的metadata
+	FleetID        string `json:"fleet_id"`
+	GatewayAddress string `json:"gateway_address"`
+	ScalingGroupID string `json:"scaling_group_id"`
+}
+
+type Metadata struct {
+	InstanceType string `json:"instance_type"`
+	Meta         Meta   `json:"meta"`
 }
 
 var ConfMgr *ConfigManager
@@ -133,24 +155,28 @@ func (c *ConfigManager) work() {
 		case <-ticker.C:
 			c.fetchConfiguration()
 		case <-c.StopChan:
-			log.SugarLogger.Infof("[config manager] get config stopped")
+			log.RunLogger.Infof("[config manager] get config stopped")
 			return
 		}
 	}
 }
 
 func (c *ConfigManager) fetchConfiguration() {
-	log.SugarLogger.Infof("[config manager] time to check configuration (every %v)", c.Interval)
+	log.RunLogger.Infof("[config manager] time to check configuration (every %v)", c.Interval)
 	configuration, err := clients.GWClient.FetchConfiguration(ConfMgr.Config.ScalingGroupID)
 	if err != nil {
-		log.SugarLogger.Errorf("fetch configuration from gateway failed, err %v", err)
+		log.RunLogger.Errorf("fetch configuration from gateway failed, err %v", err)
 		return
 	}
 	c.Config.InstanceConfig = *configuration
-	log.SugarLogger.Infof("[config manager] has config %+v", c)
+	log.RunLogger.Infof("[config manager] has config %+v", c)
 }
 
 func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
+	if runtime.GOOS == "windows" {
+		return getFleetIDAndGWAddrAndScalingGroupIDFromFile()
+	}
+
 	cli := clients.NewHttpsClientWithoutCerts()
 
 	req, err := clients.NewRequest("GET",
@@ -177,6 +203,67 @@ func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 	}
 
 	return fleetIDStruct.FleetID, fleetIDStruct.GatewayAddress, fleetIDStruct.ScalingGroupID, nil
+}
+
+func getFleetIDAndGWAddrAndScalingGroupIDFromFile() (string, string, string, error) {
+	buf, err := ioutil.ReadFile("C:/config.txt")
+	if err != nil {
+		log.RunLogger.Errorf("[config manager] getFleetIDAndGWAddrAndScalingGroupIDFromFile err:%v", err)
+		return "", "", "", err
+	}
+
+	var fleetIDStruct struct {
+		FleetID        string `json:"fleet_id"`
+		GatewayAddress string `json:"gateway_address"`
+		ScalingGroupID string `json:"scaling_group_id"`
+	}
+
+	err = json.Unmarshal(buf, &fleetIDStruct)
+	if err != nil {
+		return "", "", "", err
+	}
+
+	return fleetIDStruct.FleetID, fleetIDStruct.GatewayAddress, fleetIDStruct.ScalingGroupID, nil
+}
+
+func GetMetaDataConfig() (*Meta, error) {
+	cli := clients.NewHttpsClientWithoutCerts()
+
+	req, err := clients.NewRequest("GET",
+		fmt.Sprintf("%s/openstack/latest/meta_data.json", config.Opts.CloudPlatformAddr),
+		map[string][]string{}, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var code int
+	var buf []byte
+	var reqErr error
+	reqOK := false
+	// 获取metadata参数，失败每隔2s重试一次，最多30次
+	for i := 0; i < 30; i++ {
+		code, buf, _, reqErr = clients.DoRequest(cli, req)
+		if err != nil || code != http.StatusOK {
+			time.Sleep(2 * time.Second)
+			continue
+		}
+		reqOK = true
+	}
+
+	if !reqOK {
+		return nil, fmt.Errorf("code %d or err %v, resp:%v", code, reqErr, string(buf))
+	}
+
+	metadata := &Metadata{}
+	log.RunLogger.Errorf("[config manager] GetMetaDataConfig string:%v, buf:%v", string(buf), buf)
+	err = json.Unmarshal(buf, &metadata)
+	if err != nil || metadata == nil {
+		return nil, err
+	}
+
+	meta := metadata.Meta
+	log.RunLogger.Errorf("[config manager] GetMetaDataConfig success, meta:%+v", meta)
+	return &meta, nil
 }
 
 func getInstanceID() (string, error) {

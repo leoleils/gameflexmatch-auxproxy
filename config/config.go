@@ -6,18 +6,21 @@ package config
 import (
 	"fmt"
 	"io/ioutil"
-	"os"
 	"strconv"
 	"strings"
 
 	"github.com/pkg/errors"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 )
 
 const (
 	httpStringLen = 2
+)
+
+const (
+	LogLevelDebug = "debug"
+	LogLevelInfo  = "info"
 )
 
 var (
@@ -40,6 +43,13 @@ type Options struct {
 	GatewayAddr       string
 	CmdFleetId        string
 	ScalingGroupId    string
+	LogLevel          string
+
+	EnableBuild bool
+	EnableTest	bool
+
+	GCMKey				string
+	GCMNonce			string
 }
 
 type ClientHmacConfig struct {
@@ -115,13 +125,4 @@ func initHmacSettings() error {
 		return errors.New("unmarshal env ServerHmacConf err")
 	}
 	return nil
-}
-
-func getEnvString(key string, defaultValue string) string {
-	value := os.Getenv(key)
-	if value == "" {
-		log.SugarLogger.Errorf("string env %s is invalid, use default value %s", key, defaultValue)
-		value = defaultValue
-	}
-	return value
 }
