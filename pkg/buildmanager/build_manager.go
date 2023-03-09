@@ -10,7 +10,7 @@ import (
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/downloader"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 	"fmt"
-	"huaweicloud.com/esdk-obs-go/obs/v3"
+	"github.com/huaweicloud/huaweicloud-sdk-go-obs/obs"
 	"io"
 	"net/http"
 	"os"
