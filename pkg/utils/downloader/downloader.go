@@ -2,7 +2,7 @@ package downloader
 
 import (
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
-	"huaweicloud.com/esdk-obs-go/obs/v3"
+	"github.com/huaweicloud/huaweicloud-sdk-go-obs/obs"
 	"io/ioutil"
 	"os"
 	"path/filepath"
