@@ -1,6 +1,6 @@
 module codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy
 
-go 1.19
+go 1.16
 
 require (
 	github.com/beego/beego/v2 v2.0.7
