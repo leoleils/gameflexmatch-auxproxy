@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
+	"net"
 	"net/http"
 	"runtime"
 	"sync"
@@ -22,6 +23,11 @@ const (
 	publicIPType  = "public"
 	privateIPType = "private"
 )
+
+const (
+	maxRetry = 10
+)
+ 
 
 type Config struct {
 	FleetID        string
@@ -87,11 +93,30 @@ func InitConfigManager(interval time.Duration) (retErr error) {
 			sgID = config.Opts.ScalingGroupId
 		}
 
-		instanceID, publicIP, privateIP, err := parseParam()
-		if err != nil {
+		var instanceID, publicIP, privateIP string
+		for retry := 0; retry < maxRetry; retry++ {
+			instanceID, publicIP, privateIP, errNew := parseParam()
+			if errNew != nil {
+				retErr = errNew
+				log.RunLogger.Errorf("get param error: %s", errNew.Error())
+				return
+			}
+			// IP未创建成功时，查询请求能正确返回，但IP内容为空，此时再重复查询
+			if errNew := checkParam(instanceID, publicIP, privateIP); errNew != nil {
+				log.RunLogger.Infof("invalid param, %s, retry: %d,", errNew.Error(), retry)
+				time.Sleep(1 * time.Second)
+			} else {
+				break
+			}
+		}
+		// 重复查询之后仍未得到有效id或ip，返回 error
+		if err := checkParam(instanceID, publicIP, privateIP); err != nil {
 			retErr = err
+			log.RunLogger.Errorf("param invalid %s", err.Error())
 			return
 		}
+		log.RunLogger.Infof("get params success, instanceId:[%s], publidId:[%s], privateId:[%s]",
+			instanceID, publicIP, privateIP)
 
 		ConfMgr = &ConfigManager{
 			Interval:      interval,
@@ -119,19 +144,37 @@ func parseParam() (string, string, string, error) {
 	if err != nil {
 		return "", "", "", fmt.Errorf("[config manager] failed to get instance id for %v", err)
 	}
-
+	log.RunLogger.Infof("get instanceID [%s] success", instanceID)
 	// get public ip
 	publicIP, err := getPublicIPOrPrivateIP(publicIPType)
 	if err != nil {
 		return "", "", "", fmt.Errorf("[config manager] failed to get public ip for %v", err)
 	}
-
+	log.RunLogger.Infof("get publicIP [%s] success", publicIP)
 	// get private ip
 	privateIP, err := getPublicIPOrPrivateIP(privateIPType)
 	if err != nil {
 		return "", "", "", fmt.Errorf("[config manager] failed to get private ip for %v", err)
 	}
+	log.RunLogger.Infof("get privateIP [%s] success", privateIP)
 	return instanceID, publicIP, privateIP, nil
+}
+
+// 校验instancId ，公网IP，私网IP
+func checkParam(instanceId, publicIP, privateIP string) error {
+	if len(instanceId) == 0 {
+		return fmt.Errorf("instanceId [%s] is invalid", instanceId)
+	}
+	ip_public := net.ParseIP(publicIP)
+	if ip_public == nil {
+		return fmt.Errorf("publicIP [%s] is invalid, error message:%+v", publicIP)
+	}
+
+	ip_private := net.ParseIP(privateIP)
+	if ip_private == nil {
+		return fmt.Errorf("privateIP [%s] is invalid, error message:%+v", publicIP)
+	}
+	return nil
 }
 
 // Stop stops config work
