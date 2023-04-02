@@ -27,7 +27,6 @@ const (
 const (
 	maxRetry = 10
 )
- 
 
 type Config struct {
 	FleetID        string
@@ -113,7 +112,7 @@ func InitConfigManager(interval time.Duration) (retErr error) {
 		// 重复查询之后仍未得到有效id或ip，返回 error
 		if err := checkParam(instanceID, publicIP, privateIP); err != nil {
 			retErr = err
-			log.RunLogger.Errorf("param invalid %s", err.Error())
+			log.RunLogger.Errorf("param invalid, %s", err.Error())
 			return
 		}
 		log.RunLogger.Infof("get params success, instanceID:[%s], publidIP:[%s], privateIP:[%s]",
@@ -168,12 +167,12 @@ func checkParam(instanceId, publicIP, privateIP string) error {
 	}
 	ip_public := net.ParseIP(publicIP)
 	if ip_public == nil {
-		return fmt.Errorf("publicIP [%s] is invalid, error message:%+v", publicIP)
+		return fmt.Errorf("publicIP [%s] is invalid", publicIP)
 	}
 
 	ip_private := net.ParseIP(privateIP)
 	if ip_private == nil {
-		return fmt.Errorf("privateIP [%s] is invalid, error message:%+v", publicIP)
+		return fmt.Errorf("privateIP [%s] is invalid", publicIP)
 	}
 	return nil
 }
