@@ -95,15 +95,15 @@ func InitConfigManager(interval time.Duration) (retErr error) {
 
 		var instanceID, publicIP, privateIP string
 		for retry := 0; retry < maxRetry; retry++ {
-			instanceID, publicIP, privateIP, errNew := parseParam()
-			if errNew != nil {
-				retErr = errNew
-				log.RunLogger.Errorf("get param error: %s", errNew.Error())
+			instanceID, publicIP, privateIP, err = parseParam()
+			if err != nil {
+				retErr = err
+				log.RunLogger.Errorf("get param error: %s", err.Error())
 				return
 			}
 			// IP未创建成功时，查询请求能正确返回，但IP内容为空，此时再重复查询
 			if errNew := checkParam(instanceID, publicIP, privateIP); errNew != nil {
-				log.RunLogger.Infof("invalid param, %s, retry: %d,", errNew.Error(), retry)
+				log.RunLogger.Errorf("invalid param, %s, retry: %d,", errNew.Error(), retry)
 				time.Sleep(1 * time.Second)
 			} else {
 				break
@@ -115,7 +115,7 @@ func InitConfigManager(interval time.Duration) (retErr error) {
 			log.RunLogger.Errorf("param invalid %s", err.Error())
 			return
 		}
-		log.RunLogger.Infof("get params success, instanceId:[%s], publidId:[%s], privateId:[%s]",
+		log.RunLogger.Infof("get params success, instanceID:[%s], publidIP:[%s], privateIP:[%s]",
 			instanceID, publicIP, privateIP)
 
 		ConfMgr = &ConfigManager{
