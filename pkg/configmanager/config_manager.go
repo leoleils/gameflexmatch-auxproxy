@@ -94,11 +94,12 @@ func InitConfigManager(interval time.Duration) (retErr error) {
 		}
 
 		var instanceID, publicIP, privateIP string
+		var errNew error
 		for retry := 0; retry < maxRetry; retry++ {
-			instanceID, publicIP, privateIP, err = parseParam()
-			if err != nil {
+			instanceID, publicIP, privateIP, errNew = parseParam()
+			if errNew != nil {
 				retErr = err
-				log.RunLogger.Errorf("get param error: %s", err.Error())
+				log.RunLogger.Errorf("get param error: %s", errNew.Error())
 				return
 			}
 			// IP未创建成功时，查询请求能正确返回，但IP内容为空，此时再重复查询
