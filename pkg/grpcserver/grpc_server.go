@@ -46,11 +46,11 @@ func InitGrpcServer(fleetID, instanceID string, addr string) {
 }
 
 // Work let grpc server work
-func (g *GrpcServer) Work() {
+func (g *GrpcServer) Work() error {
 	lis, err := net.Listen("tcp", g.Addr)
 	if err != nil {
 		log.RunLogger.Errorf("[status center] failed to listen: %v", err)
-		return
+		return err
 	}
 
 	gs := grpc.NewServer()
@@ -58,6 +58,7 @@ func (g *GrpcServer) Work() {
 	go gs.Serve(lis)
 
 	log.RunLogger.Infof("[grpc server] succeed to start grpc server")
+	return nil
 }
 
 // ProcessReady process ready service
