@@ -28,6 +28,8 @@ const (
 	newProcessLaunchInterval   = 50 * time.Second
 	processHealthCheckInterval = 30 * time.Second
 	maxLevel                   = 3
+	retryTimes                 = 3
+	sleepSecond                = 1
 )
 
 type BasicProcessInfo struct {
@@ -237,9 +239,18 @@ func (p *ProcessManager) checkExistedProcess(launchPath, parameters string) (boo
 // RegisterProcess 业务进程注册
 func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logPath []string) error {
 	// 设置bizPid，并校验是否是合法
-	process := p.InitBizPid(pid)
+	var process *Process
+	// 重复获取，确保能获取到pid
+	for retry := 0; retry < retryTimes; retry++ {
+		process = p.InitBizPid(pid)
+		if process == nil {
+			time.Sleep(sleepSecond * time.Second)
+			log.RunLogger.Infof("invalid process, retry: %s", retry)
+			continue
+		}
+	}
 	if process == nil {
-		return fmt.Errorf("invalid process")
+		return fmt.Errorf("invalid process after retry %d times", retryTimes)
 	}
 
 	// 上报appgateway注册
@@ -297,7 +308,7 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 			return nil
 		}
 		ppid := pro.PPid()
-
+		log.RunLogger.Infof("finding pid: pid=%s, curPid=%s, ppid=%s", pid, curPid, ppid)
 		for _, process := range p.Processes {
 			if process.Pid == ppid {
 				log.RunLogger.Infof("[process manager] pid %d's parent pid %d is "+
@@ -426,6 +437,7 @@ func (p *ProcessManager) launchProcess() {
 		p.ProcessMux.Lock()
 		p.Processes = append(p.Processes, NewProcess(toBeStartedPro.LaunchPath,
 			toBeStartedPro.Parameters, cmd.Process.Pid))
+		log.RunLogger.Infof("[process manager] append process pid %s finish", cmd.Process.Pid)
 		p.ProcessMux.Unlock()
 
 		log.RunLogger.Infof("[process manager] start process \"%s %s\"",

@@ -95,8 +95,10 @@ func main() {
 	// 5. init and start grpc server
 	grpcserver.InitGrpcServer(configmanager.ConfMgr.Config.FleetID, configmanager.ConfMgr.Config.InstanceID,
 		config.Opts.GrpcAddr)
-	grpcserver.GServer.Work()
-
+	err = grpcserver.GServer.Work()
+	if err != nil {
+		return
+	}
 	httpserver.InitHttpServer(config.Opts.AuxProxyAddr)
 	httpserver.Server.Work()
 
