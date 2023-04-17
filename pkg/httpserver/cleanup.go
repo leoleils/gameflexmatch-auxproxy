@@ -101,6 +101,7 @@ func handleProcess(pro *processmanager.Process, wg *sync.WaitGroup) {
 	select {
 	case _, _ = <-ctx.Done():
 		// 处理完成所有的server session和client session，设置进程为Terminated（可能已经成功了）
+		processmanager.ProcessMgr.RemoveProcess(pro.Pid)
 		r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
 		_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 		if err != nil {
