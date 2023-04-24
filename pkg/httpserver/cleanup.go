@@ -28,6 +28,8 @@ const (
 
 var state = CleanUpStateReserved
 
+const BaseWaitTime = 3
+
 // StartCleanUp start cleanup
 func StartCleanUp(ctx *context.Context) {
 	if state == CleanUpStateCleaning || state == CleanUpStateFinished {
@@ -61,6 +63,7 @@ func StartCleanUp(ctx *context.Context) {
 				log.RunLogger.Infof("[cleaner] succeed to update process %d state to terminating", pro.Pid)
 			}
 		}
+		CheckActivatingSS()
 
 		// invoke OnProcessTerminate func to all processes
 		defaultTerminationTime := 60
@@ -101,6 +104,7 @@ func handleProcess(pro *processmanager.Process, wg *sync.WaitGroup) {
 	select {
 	case _, _ = <-ctx.Done():
 		// 处理完成所有的server session和client session，设置进程为Terminated（可能已经成功了）
+		processmanager.ProcessMgr.RemoveProcess(pro.Pid)
 		r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
 		_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
 		if err != nil {
@@ -218,4 +222,19 @@ func handlerServerSessionForTimeLimitProtection(id string, limitTime int, wg *sy
 func ShowCleanUpState(ctx *context.Context) {
 	ctx.JSONResp(ShowCleanUpStateResponse{State: state})
 	return
+}
+
+func CheckActivatingSS() {
+	// 保证在终止进程前新增的会话请求正确落到应用客户端
+	// 3s基础等待 保证新会话不再分配上来，旧pick出来的进程能正确落库置为正在激活
+	time.Sleep(time.Duration(BaseWaitTime) * time.Second)
+	res, err := clients.GWClient.ListActivatingServerSessions(configmanager.ConfMgr.Config.InstanceID)
+	if err != nil {
+		log.RunLogger.Errorf("[cleaner] failed to get activating server session from db for %v", err)
+	} else {
+		if res.Count != 0 {
+			timeOut := res.ServerSessions[0].ActivationTimeoutSeconds
+			time.Sleep(time.Duration(timeOut) * time.Second)
+		}
+	}
 }
