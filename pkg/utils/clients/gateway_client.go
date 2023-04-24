@@ -381,6 +381,37 @@ func (g *GatewayClient) UpdateClientSessionState(id string,
 	return nil, nil
 }
 
+// ListActivatingServerSessions list server session activating by instanceId
+func (g *GatewayClient) ListActivatingServerSessions(instanceId string) (*apis.ListServerSessionResponse, error) {
+	url := fmt.Sprintf("https://%s/v1/server-sessions?instance_id=%s&state=%s&offset=0&limit=50",
+		g.GatewayAddr, instanceId, "ACTIVATING")
+	req, err := NewRequest("GET", url, map[string][]string{}, nil)
+	if err != nil {
+		log.RunLogger.Errorf("[gateway client] failed to new list server sessions request with instanceId "+
+			"%s for err %v", instanceId, err)
+		return nil, err
+	}
+	code, buf, _, err := DoRequest(g.Cli, req)
+	if err != nil {
+		log.RunLogger.Errorf("[gateway client] failed to list server sessions with instanceId %s, "+
+			"error %v", instanceId, err)
+		return nil, err
+	}
+	if code != http.StatusOK {
+		log.RunLogger.Errorf("[gateway client] failed to list server sessions with instanceId %s,"+
+			"status code is %d", instanceId, code)
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
+	}
+
+	var res apis.ListServerSessionResponse
+	err = json.Unmarshal(buf, &res)
+	if err != nil {
+		log.RunLogger.Errorf("[gateway client] failed to unmarshal ListServerSessionResponse for %v", err)
+		return nil, err
+	}
+	return &res, nil
+}
+
 // ListServerSessions list server sessions
 func (g *GatewayClient) ListServerSessions(processID string) (*apis.ListServerSessionResponse, error) {
 	url := fmt.Sprintf("https://%s/v1/server-sessions?process_id=%s&offset=0&limit=50&sort=%s",

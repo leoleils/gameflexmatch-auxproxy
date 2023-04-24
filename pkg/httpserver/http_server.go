@@ -146,7 +146,7 @@ func startServerSession(process *processmanager.Process, ss *apis.ServerSession)
 		},
 	}
 	log.RunLogger.Infof("[http server] fetch process %d start call on start game "+
-		"server session", process.Pid)
+		"server session %s", process.Pid, ss.ID)
 	_, err := process.Client.OnStartServerSession(ctx2, req)
 	if err != nil {
 		log.RunLogger.Errorf("[http server] call OnStartGameServerSession failed for %v", err)
