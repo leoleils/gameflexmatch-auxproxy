@@ -383,8 +383,8 @@ func (g *GatewayClient) UpdateClientSessionState(id string,
 
 // ListActivatingServerSessions list server session activating by instanceId
 func (g *GatewayClient) ListActivatingServerSessions(instanceId string) (*apis.ListServerSessionResponse, error) {
-	url := fmt.Sprintf("https://%s/v1/server-sessions?instance_id=%s&state=%s&offset=0&limit=50&sort=%s",
-		g.GatewayAddr, instanceId, "ACTIVATING", "CREATED_AT%3Adesc")
+	url := fmt.Sprintf("https://%s/v1/server-sessions?instance_id=%s&state=%s&offset=0&limit=50",
+		g.GatewayAddr, instanceId, "ACTIVATING")
 	req, err := NewRequest("GET", url, map[string][]string{}, nil)
 	if err != nil {
 		log.RunLogger.Errorf("[gateway client] failed to new list server sessions request with instanceId "+
