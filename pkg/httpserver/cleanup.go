@@ -28,8 +28,12 @@ const (
 
 var state = CleanUpStateReserved
 
-const BaseWaitTime = 3
-
+const (
+	BaseWaitTime = 3
+	// 会话保护时间最少为5min，取最小的保护时间
+	ListServerSessionWaitTimes = 10 
+	ListServerSessionWaitSeconds = 30
+)
 // StartCleanUp start cleanup
 func StartCleanUp(ctx *context.Context) {
 	if state == CleanUpStateCleaning || state == CleanUpStateFinished {
@@ -121,8 +125,23 @@ func _handlerProcess(process *processmanager.Process, cancelFunc context2.Cancel
 	// 处理完毕所有的server session
 	defer cancelFunc()
 
-	// 获取这个pro的全部server session
-	res, _ := clients.GWClient.ListServerSessions(process.Id)
+	// 获取这个pro的全部server session，获取失败则重试，重试10次，每次间30s(会话保护时间最小为5min)
+	var res *apis.ListServerSessionResponse
+	var err error
+	for i := 0; i < ListServerSessionWaitTimes; i++ {
+		res, err = clients.GWClient.ListServerSessions(process.Id)
+		if err != nil {
+			log.RunLogger.Errorf("[cleaner] failed to list server session from appgateway: %v, retry times: %d",err, i)
+			continue
+		}
+		break
+	}
+
+	if res == nil {
+		log.RunLogger.Errorf("[cleaner] failed to list server session from appgateway atfer retry times: %d", ListServerSessionWaitTimes)
+		return
+	}
+	
 
 	sss := res.ServerSessions
 	var wg sync.WaitGroup
