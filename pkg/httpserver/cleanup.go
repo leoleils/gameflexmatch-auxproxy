@@ -54,10 +54,15 @@ func StartCleanUp(ctx *context.Context) {
 		// stop health checker
 		processmanager.ProcessMgr.Stop()
 		log.RunLogger.Infof("[cleaner] stop process manager")
-
+		// sleep 3s 等待auxproxy其他业务结束
+		time.Sleep(BaseWaitTime * time.Second)
 		// update all processes state to terminating
 		pros := processmanager.ProcessMgr.GetAllRunningProcesses()
 		for _, pro := range pros {
+			if pro.Id == "" {
+				// 对内存中的进程数据未在appgateway中注册的场景特判，若ID为空，则代表未注册成功
+				continue
+			}
 			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminating}
 
 			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
@@ -88,6 +93,10 @@ func StartCleanUp(ctx *context.Context) {
 		wg.Add(len(pros))
 		for _, pro := range pros {
 			// TODO: 是否要设置超时
+			if pro.Id == "" {
+				// 对内存中的进程数据未在appgateway中注册的场景特判，若ID为空，则代表未注册成功，跳过
+				continue
+			}
 			go handleProcess(pro, &wg)
 		}
 
@@ -132,6 +141,7 @@ func _handlerProcess(process *processmanager.Process, cancelFunc context2.Cancel
 		res, err = clients.GWClient.ListServerSessions(process.Id)
 		if err != nil {
 			log.RunLogger.Errorf("[cleaner] failed to list server session from appgateway: %v, retry times: %d",err, i)
+			time.Sleep(ListServerSessionWaitSeconds * time.Second)
 			continue
 		}
 		break
@@ -142,12 +152,11 @@ func _handlerProcess(process *processmanager.Process, cancelFunc context2.Cancel
 		return
 	}
 	
-
 	sss := res.ServerSessions
 	var wg sync.WaitGroup
 	wg.Add(len(sss))
 	for _, ss := range sss {
-		if ss.State == common.AppProcessStateError || ss.State == common.ServerSessionStateTerminated {
+		if ss.State == common.ServerSessionStateError || ss.State == common.ServerSessionStateTerminated {
 			wg.Done()
 			continue
 		}
