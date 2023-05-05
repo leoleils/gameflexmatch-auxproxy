@@ -288,6 +288,9 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 // InitBizPid 如果返回为空，代表不是合法的进程
 func (p *ProcessManager) InitBizPid(pid int) *Process {
 	// 判断是否是自己管理的进程
+	p.ProcessMux.RLock()
+	defer p.ProcessMux.RUnlock()
+
 	for _, process := range p.Processes {
 		if process.Pid == pid {
 			process.BizPid = pid
@@ -328,6 +331,8 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 // GetProcess 根据pid或者业务id查询
 func (p *ProcessManager) GetProcess(pid int) *Process {
 	// 判断是否是自己管理的进程或者是自己的bizPid（一般是进程的子进程）
+	p.ProcessMux.RLock()
+	defer p.ProcessMux.RUnlock()
 	for _, process := range p.Processes {
 		if process.Pid == pid || process.BizPid == pid {
 			return process
