@@ -44,16 +44,7 @@ func StartCleanUp(ctx *context.Context) {
 	go func() {
 		// change state to cleaning
 		state = CleanUpStateCleaning
-
-		// stop config manager
-		configmanager.ConfMgr.Stop()
-		log.RunLogger.Infof("[cleaner] stop config manager")
-
-		// stop health checker
-		processmanager.ProcessMgr.Stop()
-		log.RunLogger.Infof("[cleaner] stop process manager")
-		// sleep 3s 等待auxproxy其他业务结束
-		time.Sleep(BaseWaitTime * time.Second)
+		StopManager()
 		// update all processes state to terminating
 		pros := processmanager.ProcessMgr.GetAllRunningProcesses()
 		for _, pro := range pros {
@@ -109,6 +100,20 @@ func StartCleanUp(ctx *context.Context) {
 	return
 }
 
+
+func StopManager() {
+	// stop config manager
+	configmanager.ConfMgr.Stop()
+	log.RunLogger.Infof("[cleaner] stop config manager")
+
+	// stop health checker
+	processmanager.ProcessMgr.Stop()
+	log.RunLogger.Infof("[cleaner] stop process manager")
+	// sleep 3s 等待auxproxy其他业务结束
+	log.RunLogger.Infof("[cleaner] wait auxproxy manager stop %d second", BaseWaitTime)
+	time.Sleep(BaseWaitTime * time.Second)
+	
+}
 func handleProcess(pro *processmanager.Process, wg *sync.WaitGroup) {
 	ctx, cancel := context2.WithCancel(context2.Background())
 	go _handlerProcess(pro, cancel)
