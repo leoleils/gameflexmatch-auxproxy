@@ -36,10 +36,6 @@ func takeOverAppProcesses() {
 		if process.State == common.AppProcessStateTerminated {
 			continue
 		}
-		if process.State == common.AppProcessStateTerminating {
-			tobeTerminate = append(tobeTerminate, process)
-			continue
-		}
 
 		// 必须pid和bizpid都存在才可以
 		if process.PID == process.BizPID {
