@@ -153,10 +153,10 @@ func _handlerProcess(process *processmanager.Process, cancelFunc context2.Cancel
 	}
 
 	if res == nil {
-		log.RunLogger.Errorf("[cleaner] failed to list server session from appgateway atfer retry times: %d", waitTimes)
+		log.RunLogger.Errorf("[cleaner] failed to list server session from appgateway after retry times: %d", waitTimes)
 		return
 	}
-	
+
 	sss := res.ServerSessions
 	var wg sync.WaitGroup
 	wg.Add(len(sss))
@@ -262,12 +262,19 @@ func CheckActivatingSS() {
 	// 3s基础等待 保证新会话不再分配上来，旧pick出来的进程能正确落库置为正在激活
 	time.Sleep(time.Duration(BaseWaitTime) * time.Second)
 	res, err := clients.GWClient.ListActivatingServerSessions(configmanager.ConfMgr.Config.InstanceID)
+	cfg := configmanager.ConfMgr.Config.InstanceConfig
+	serverSessionActivatingTimeOutTime := cfg.RuntimeConfiguration.ServerSessionActivationTimeoutSeconds
 	if err != nil {
-		log.RunLogger.Errorf("[cleaner] failed to get activating server session from db for %v", err)
-	} else {
-		if res.Count != 0 {
-			timeOut := res.ServerSessions[0].ActivationTimeoutSeconds
-			time.Sleep(time.Duration(timeOut) * time.Second)
-		}
+		log.RunLogger.Errorf("[cleaner] failed to get activating server session from db for %v, sleep %d seconds to clean", 
+			err, serverSessionActivatingTimeOutTime)
+		time.Sleep(time.Duration(serverSessionActivatingTimeOutTime) * time.Second)
+		return
+	} 
+	if len(res.ServerSessions) > 0 {
+		log.RunLogger.Infof("[cleaner] this instance exist %d activating server sessions, sleep %d seconds to clean", 
+			len(res.ServerSessions), serverSessionActivatingTimeOutTime)
+		time.Sleep(time.Duration(serverSessionActivatingTimeOutTime) * time.Second)
+		return
 	}
+	log.RunLogger.Infof("[cleaner] this instance not exist activating server sessions, continue to clean")
 }
