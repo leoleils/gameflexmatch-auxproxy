@@ -41,9 +41,9 @@ func StartCleanUp(ctx *context.Context) {
 
 	log.RunLogger.Infof("[cleaner] start to clean up resources")
 
+	// change state to cleaning
+	state = CleanUpStateCleaning
 	go func() {
-		// change state to cleaning
-		state = CleanUpStateCleaning
 		StopManager()
 		// update all processes state to terminating
 		pros := processmanager.ProcessMgr.GetAllRunningProcesses()
