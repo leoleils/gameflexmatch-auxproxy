@@ -20,6 +20,11 @@ const (
 	ProcessStateV1Path = "state"
 )
 
+const (
+	ListLimit = 100
+	ServerSessionActiveState = "ACTIVE"
+)
+
 type GatewayClient struct {
 	Cli         *Client
 	GatewayAddr string
@@ -198,7 +203,7 @@ func (g *GatewayClient) DeleteProcess(id string) error {
 // ListProcesses list processes
 func (g *GatewayClient) ListProcesses(instanceID string) (*apis.ListAppProcessesResponse, error) {
 	req, err := NewRequest("GET",
-		fmt.Sprintf("https://%s%s?instance_id=%s&offset=0&limit=50&sort=%s", g.GatewayAddr, ProcessV1Path, instanceID, "CREATED_AT%3Adesc"),
+		fmt.Sprintf("https://%s%s?instance_id=%s&offset=0&limit=%d", g.GatewayAddr, ProcessV1Path, instanceID, ListLimit),
 		map[string][]string{},
 		nil)
 	if err != nil {
@@ -414,8 +419,8 @@ func (g *GatewayClient) ListActivatingServerSessions(instanceId string) (*apis.L
 
 // ListServerSessions list server sessions
 func (g *GatewayClient) ListServerSessions(processID string) (*apis.ListServerSessionResponse, error) {
-	url := fmt.Sprintf("https://%s/v1/server-sessions?process_id=%s&offset=0&limit=50&sort=%s",
-		g.GatewayAddr, processID, "CREATED_AT%3Adesc")
+	url := fmt.Sprintf("https://%s/v1/server-sessions?process_id=%s&offset=0&limit=%d&state=%s",
+		g.GatewayAddr, processID, ListLimit, ServerSessionActiveState)
 	req, err := NewRequest("GET", url, map[string][]string{}, nil)
 	if err != nil {
 		log.RunLogger.Errorf("[gateway client] failed to new list server sessions request with processID "+
