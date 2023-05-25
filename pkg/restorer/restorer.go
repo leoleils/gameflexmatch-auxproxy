@@ -116,7 +116,7 @@ func handleExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
 		log.RunLogger.Infof("[restorer] there no any process need to take over")
 		return
 	} else {
-		log.RunLogger.Infof("[restorer] start to handle take over process")
+		log.RunLogger.Infof("[restorer] start to handle take over %d process", len(processes))
 	}
 
 	var selfwg sync.WaitGroup
