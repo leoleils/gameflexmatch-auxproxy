@@ -146,4 +146,5 @@ func handleExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
 			log.RunLogger.Infof("[restoer] success handle existed processes %s", pro.ID)
 		}(pro)
 	}
+	selfwg.Wait()
 }
