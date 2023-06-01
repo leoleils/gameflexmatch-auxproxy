@@ -117,7 +117,6 @@ func (p *ProcessManager) TakeOverRunningProcess(process *Process) error {
 	process.isTakeOver = true
 	process.isRegistered = true
 
-	p.Processes = append(p.Processes, process)
 	conn, err := grpc.Dial(fmt.Sprintf("%s:%d", "localhost", process.GrpcPort), grpc.WithInsecure())
 	if err != nil {
 		return fmt.Errorf("failed to create process client for %v in take over "+
@@ -126,7 +125,7 @@ func (p *ProcessManager) TakeOverRunningProcess(process *Process) error {
 
 	cli := processservice.NewProcessGrpcSdkServiceClient(conn)
 	process.Client = cli
-
+	p.Processes = append(p.Processes, process)
 	log.RunLogger.Infof("[process manager] success take overprocess, the pid is %d and "+
 		"bizpid is %d", process.Pid, process.BizPid)
 	return nil
@@ -261,9 +260,6 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 	}
 	log.RunLogger.Infof("[process manager] succeed to register an app process to app gateway")
 
-	// 上报appgateway补充process信息
-	_, err = updateProcess(clientPort, grpcPort, logPath, res.AppProcess.ID)
-
 	// 绑定health checker
 	process.BizPid = pid
 	process.Id = res.AppProcess.ID
@@ -277,6 +273,14 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 
 	cli := processservice.NewProcessGrpcSdkServiceClient(conn)
 	process.Client = cli
+
+	// 上报appgateway补充process信息
+	_, err = updateProcess(clientPort, grpcPort, logPath, res.AppProcess.ID)
+	if err != nil {
+		log.RunLogger.Infof("[process manager] update register process to appgateway failed %+v, the pid is %d and "+
+		"bizpid is %d", err, process.Pid, process.BizPid)
+		return fmt.Errorf("update register process to appgateway failed %+v", err)
+	}
 	process.isRegistered = true
 
 	log.RunLogger.Infof("[process manager] success register process, the pid is %d and "+
