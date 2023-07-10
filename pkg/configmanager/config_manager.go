@@ -229,11 +229,22 @@ func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 		return "", "", "", err
 	}
 
-	code, buf, _, err := clients.DoRequest(cli, req)
-	if err != nil || code != http.StatusOK {
+	var code int
+	var buf []byte
+	reqOK := false
+	// 获取user_data参数，失败每隔2s重试一次，最多10次
+	for i := 0; i < 10; i++ {
+		code, buf, _, err = clients.DoRequest(cli, req)
+		if err != nil || code != http.StatusOK {
+			log.RunLogger.Errorf("[config manager] get user_data error:%+v", err)
+			time.Sleep(2 * time.Second)
+			continue
+		}
+		reqOK = true
+	}
+	if !reqOK {
 		return "", "", "", fmt.Errorf("code %d or err %v", code, err)
 	}
-
 	var fleetIDStruct struct {
 		FleetID        string `json:"fleet_id"`
 		GatewayAddress string `json:"gateway_address"`
@@ -286,7 +297,7 @@ func GetMetaDataConfig() (*Meta, error) {
 	// 获取metadata参数，失败每隔2s重试一次，最多30次
 	for i := 0; i < 30; i++ {
 		code, buf, _, reqErr = clients.DoRequest(cli, req)
-		if err != nil || code != http.StatusOK {
+		if reqErr != nil || code != http.StatusOK {
 			time.Sleep(2 * time.Second)
 			continue
 		}
