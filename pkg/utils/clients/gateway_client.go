@@ -5,14 +5,13 @@ package clients
 
 import (
 	"bytes"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"sync"
-
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 )
 
 const (
@@ -21,7 +20,7 @@ const (
 )
 
 const (
-	ListLimit = 100
+	ListLimit                = 100
 	ServerSessionActiveState = "ACTIVE"
 )
 
@@ -502,4 +501,51 @@ func (g *GatewayClient) TerminateServerSessionAllRelativeResources(id string) er
 		return fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 	return nil
+}
+
+// 从appG通过hostname得到FleetID,ScalingGroupID,InstanceID,PublicIP,PrivateIP
+func (g *GatewayClient) GetFleetIDSgIDInstanceIDPublicIPPrivateIPProjectIDByHostname(hostname string) (*apis.FleetIDScalingGroupIDInstanceIDPublicIPPrivateIPProjectID, error) {
+	req, err := NewRequest("GET",
+		fmt.Sprintf("https://%s/v1/getfleetID-sgID-instanceID-publicIP-privateIP-projectID/%s", g.GatewayAddr, hostname),
+		map[string][]string{}, nil)
+	if err != nil {
+		log.RunLogger.Errorf("[config manager] failed to get runtime config for %v", err)
+		return nil, err
+	}
+	log.RunLogger.Infof("[config manager] GetFleet_ID SgID InstanceID PublicIP PrivateIP ProjectID req %+v", req)
+
+	var code int
+	var buf []byte
+	//reqOK := false
+	////获取FleetID,ScalingGroupID,InstanceID,PublicIP,PrivateIP，失败每隔2s重试一次，最多30次
+	//for i := 0; i < 10; i++ {
+	//	code, buf, _, err = DoRequest(g.Cli, req)
+	//	if err != nil || code != http.StatusOK {
+	//		log.RunLogger.Errorf("[config manager] get fleetID-sgID-instanceID-publicIP-privateIP error:%+v", err)
+	//		time.Sleep(2 * time.Second)
+	//		continue
+	//	}
+	//}
+	code, buf, _, err = DoRequest(g.Cli, req)
+	//code, buf, _, err := DoRequest(g.Cli, req)
+	if err != nil {
+		log.RunLogger.Errorf("[gateway client] failed to get runtime config status code %d error %v",
+			code, err)
+		return nil, err
+	}
+
+	if code != http.StatusOK {
+		log.RunLogger.Errorf("[gateway client]failed to get runtime config "+
+			"status code is %d, respBuf:%v", code, string(buf))
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
+	}
+
+	//var rtcResp apis.ShowInstanceConfigurationResponse
+	var appgRresp apis.FleetIDScalingGroupIDInstanceIDPublicIPPrivateIPProjectIDResponse
+	err = json.Unmarshal(buf, &appgRresp)
+	if err != nil {
+		log.RunLogger.Errorf("[config manager] failed to unmarshal runtime config for %v", err)
+		return nil, err
+	}
+	return &appgRresp.FleetIDScalingGroupIDInstanceIDPublicIPPrivateIPProjectID, nil
 }

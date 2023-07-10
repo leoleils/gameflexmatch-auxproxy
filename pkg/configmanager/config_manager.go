@@ -34,6 +34,7 @@ type Config struct {
 	InstanceID     string
 	PublicIP       string
 	PrivateIP      string
+	ProjectID      string
 	InstanceConfig apis.InstanceConfiguration
 }
 
@@ -75,7 +76,8 @@ func InitConfigManager(interval time.Duration) (retErr error) {
 	once := sync.Once{}
 	once.Do(func() {
 		// get fleet id
-		fleetID, gwAddr, sgID, err := getFleetIDAndGWAddrAndScalingGroupID()
+		var fleetID, gwAddr, sgID, err = getFleetIDAndGWAddrAndScalingGroupID()
+		//var fleetID, gwAddr, sgID, err = getFleetIDAndGWAddrAndScalingGroupIDFromFile()
 		if err != nil {
 			retErr = fmt.Errorf("[config manager] failed to get fleet id, gateway address, sg id for %v", err)
 			return
@@ -129,6 +131,62 @@ func InitConfigManager(interval time.Duration) (retErr error) {
 				InstanceID:     instanceID,
 				PublicIP:       publicIP,
 				PrivateIP:      privateIP,
+				InstanceConfig: apis.InstanceConfiguration{},
+			},
+			StopChan: make(chan int),
+		}
+	})
+
+	return
+}
+
+// InitConfigManagerFromAppG init config manager, get params from appG
+func InitConfigManagerFromAppG(interval time.Duration, hostname string, gatewayaddr string) (retErr error) {
+	once := sync.Once{}
+	once.Do(func() {
+
+		//var fleetID, sgID, instanceID, publicIP, privateIP, err = GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPAndPrivateIPFromFile(gatewayaddr, hostname)
+		// get fleet id, sg id, instance id, public ip, private ip and project id from appGateway
+		var fleetID, sgID, instanceID, publicIP, privateIP, projectID, err = GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPPrivateIPAndProjectIDFromAppGateway(hostname)
+		if err != nil {
+			retErr = fmt.Errorf("[config manager] failed to get fleet id, sg id, instance id, public ip, private ip for %v", err)
+			log.RunLogger.Errorf("[%s] get params error: %s", hostname, err.Error())
+			return
+		}
+		//if config.Opts.GatewayAddr != "" {
+		//	gwAddr = config.Opts.GatewayAddr
+		//}
+
+		if config.Opts.CmdFleetId != "" {
+			fleetID = config.Opts.CmdFleetId
+		}
+
+		if config.Opts.ScalingGroupId != "" {
+			sgID = config.Opts.ScalingGroupId
+		}
+
+		// 校验instance id 和 ip是否为有效地址
+		//if err := checkParam(instanceID, publicIP, privateIP); err != nil {
+		//	retErr = err
+		//	log.RunLogger.Errorf("param invalid, %s", err.Error())
+		//	return
+		//}
+		log.RunLogger.Infof("[%s] get params success, fleetID:[%s], scaling groupID:[%s], instanceID:[%s], publidIP:[%s], privateIP:[%s], projectID:[%s]",
+			hostname, fleetID, sgID, instanceID, publicIP, privateIP, projectID)
+
+		ConfMgr = &ConfigManager{
+			Interval: interval,
+			//GatewayAddr:   gwAddr,
+			GatewayAddr:   gatewayaddr,
+			AuxProxyPort:  config.HttpsPort,
+			ConfigGetChan: make(chan bool),
+			Config: Config{
+				FleetID:        fleetID,
+				ScalingGroupID: sgID,
+				InstanceID:     instanceID,
+				PublicIP:       publicIP,
+				PrivateIP:      privateIP,
+				ProjectID:      projectID,
 				InstanceConfig: apis.InstanceConfiguration{},
 			},
 			StopChan: make(chan int),
@@ -229,11 +287,22 @@ func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 		return "", "", "", err
 	}
 
-	code, buf, _, err := clients.DoRequest(cli, req)
-	if err != nil || code != http.StatusOK {
+	var code int
+	var buf []byte
+	reqOK := false
+	// 获取user_data参数，失败每隔2s重试一次，最多10次
+	for i := 0; i < 10; i++ {
+		code, buf, _, err = clients.DoRequest(cli, req)
+		if err != nil || code != http.StatusOK {
+			log.RunLogger.Errorf("[config manager] get user_data error:%+v", err)
+			time.Sleep(2 * time.Second)
+			continue
+		}
+		reqOK = true
+	}
+	if !reqOK {
 		return "", "", "", fmt.Errorf("code %d or err %v", code, err)
 	}
-
 	var fleetIDStruct struct {
 		FleetID        string `json:"fleet_id"`
 		GatewayAddress string `json:"gateway_address"`
@@ -249,7 +318,8 @@ func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 }
 
 func getFleetIDAndGWAddrAndScalingGroupIDFromFile() (string, string, string, error) {
-	buf, err := ioutil.ReadFile("C:/config.txt")
+	//buf, err := ioutil.ReadFile("C:/config.txt")
+	buf, err := ioutil.ReadFile("config.txt")
 	if err != nil {
 		log.RunLogger.Errorf("[config manager] getFleetIDAndGWAddrAndScalingGroupIDFromFile err:%v", err)
 		return "", "", "", err
@@ -286,7 +356,7 @@ func GetMetaDataConfig() (*Meta, error) {
 	// 获取metadata参数，失败每隔2s重试一次，最多30次
 	for i := 0; i < 30; i++ {
 		code, buf, _, reqErr = clients.DoRequest(cli, req)
-		if err != nil || code != http.StatusOK {
+		if reqErr != nil || code != http.StatusOK {
 			time.Sleep(2 * time.Second)
 			continue
 		}
@@ -361,4 +431,114 @@ func getPublicIPOrPrivateIP(ipType string) (string, error) {
 	}
 
 	return string(buf), nil
+}
+
+func GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPAndPrivateIPAndProjectID(gatewayAddress, hostName string) (string, string, string, string, string, string, error) {
+	//
+	//与appGateway通信
+	fleetID, sgID, instanceID, publicIP, privateIP, projectID, err := GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPPrivateIPAndProjectIDFromAppGateway(hostName)
+
+	if err != nil {
+		retErr := fmt.Errorf("failed to get fleet id, sg id, instance id, public ip private ip and project id for %v \n", err)
+
+		return "", "", "", "", "", "", retErr
+	}
+	var resultStruct struct {
+		FleetID string `json:"fleet_id"`
+		//GatewayAddress string `json:"gateway_address"`
+		ScalingGroupID string `json:"scaling_group_id"`
+		InstanceID     string `json:"instance_id"`
+		PublicIP       string `json:"public_ip"`
+		PrivateIP      string `json:"private_ip"`
+		ProjectID      string `json:"project_id"`
+	}
+
+	resultStruct.FleetID = fleetID
+	resultStruct.ScalingGroupID = sgID
+	resultStruct.InstanceID = instanceID
+	resultStruct.PublicIP = publicIP
+	resultStruct.PrivateIP = privateIP
+	resultStruct.ProjectID = projectID
+
+	fmt.Printf("get fleet id %s, sg id %s, instance id %s, public ip %s, private ip %s and project id %s success\n", resultStruct.FleetID, resultStruct.ScalingGroupID, resultStruct.InstanceID, resultStruct.PublicIP, resultStruct.PrivateIP, resultStruct.ProjectID)
+	log.RunLogger.Infof("[%s] get params success, fleet id:[%s], sg id:[%s],instanceID:[%s], publidIP:[%s], privateIP:[%s], project id:[%s]", hostName, resultStruct.FleetID, resultStruct.ScalingGroupID, resultStruct.InstanceID, resultStruct.PublicIP, resultStruct.PrivateIP, resultStruct.ProjectID)
+
+	return resultStruct.FleetID, resultStruct.ScalingGroupID, resultStruct.InstanceID, resultStruct.PublicIP, resultStruct.PrivateIP, resultStruct.ProjectID, nil
+
+}
+
+func GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPAndPrivateIPFromFile(gatewayAddress, hostName string) (string, string, string, string, string, error) {
+	buf, err := ioutil.ReadFile("config.txt")
+	if err != nil {
+		log.RunLogger.Errorf("[config manager] getFleetIDAndGWAddrAndScalingGroupIDFromFile err:%v", err)
+		return "", "", "", "", "", err
+	}
+
+	var resultStruct struct {
+		FleetID string `json:"fleet_id"`
+		//GatewayAddress string `json:"gateway_address"`
+		ScalingGroupID string `json:"scaling_group_id"`
+		InstanceID     string `json:"uuid"`
+		PublicIP       string `json:"public_ip"`
+		PrivateIP      string `json:"private_ip"`
+	}
+
+	err = json.Unmarshal(buf, &resultStruct)
+	if err != nil {
+		return "", "", "", "", "", err
+	}
+
+	fmt.Printf("get fleet id %s, sg id %s, instance id %s, public ip %s and private ip %s success\n", resultStruct.FleetID, resultStruct.ScalingGroupID, resultStruct.InstanceID, resultStruct.PublicIP, resultStruct.PrivateIP)
+	log.RunLogger.Infof("[%s] get params success, fleet id:[%s], sg id:[%s],instanceID:[%s], publidIP:[%s], privateIP:[%s]", hostName, resultStruct.FleetID, resultStruct.ScalingGroupID, resultStruct.InstanceID, resultStruct.PublicIP, resultStruct.PrivateIP)
+	return resultStruct.FleetID, resultStruct.ScalingGroupID, resultStruct.InstanceID, resultStruct.PublicIP, resultStruct.PrivateIP, nil
+}
+
+func GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPPrivateIPAndProjectIDFromAppGateway(hostName string) (string, string, string, string, string, string, error) {
+	//check gateway_address
+
+	//send request to appG
+	response, err := clients.GWClient.GetFleetIDSgIDInstanceIDPublicIPPrivateIPProjectIDByHostname(hostName)
+
+	if err != nil {
+		return "", "", "", "", "", "", err
+	}
+	var resultStruct struct {
+		FleetID string `json:"fleet_id"`
+		//GatewayAddress string `json:"gateway_address"`
+		ScalingGroupID string `json:"scaling_group_id"`
+		InstanceID     string `json:"instance_id"`
+		PublicIP       string `json:"public_ip"`
+		PrivateIP      string `json:"private_ip"`
+		ProjectID      string `json:"project_id"`
+	}
+	resultStruct.FleetID = response.FleetID
+	resultStruct.ScalingGroupID = response.ScalingGroupID
+	resultStruct.InstanceID = response.InstanceID
+	resultStruct.PublicIP = response.PublicIP
+	resultStruct.PrivateIP = response.PrivateIP
+	resultStruct.ProjectID = response.ProjectID
+
+	return resultStruct.FleetID, resultStruct.ScalingGroupID, resultStruct.InstanceID, resultStruct.PublicIP, resultStruct.PrivateIP, resultStruct.ProjectID, nil
+}
+
+func sendToAASS(hostName string) (string, string, string, string, string, error) {
+	if hostName == "" {
+		err := fmt.Errorf("inaviable host name %s", hostName)
+		return "", "", "", "", "", err
+	}
+	var resultStruct struct {
+		FleetID string `json:"fleet_id"`
+		//GatewayAddress string `json:"gateway_address"`
+		ScalingGroupID string `json:"scaling_group_id"`
+		InstanceID     string `json:"uuid"`
+		PublicIP       string `json:"public_ip"`
+		PrivateIP      string `json:"private_ip"`
+	}
+	resultStruct.FleetID = "fleet_ip"
+	resultStruct.ScalingGroupID = "scalinggroup_id"
+	resultStruct.InstanceID = "instance_id"
+	resultStruct.PublicIP = "public_ip"
+	resultStruct.PrivateIP = "private_ip"
+	return resultStruct.FleetID, resultStruct.ScalingGroupID, resultStruct.InstanceID, resultStruct.PublicIP, resultStruct.PrivateIP, nil
+
 }

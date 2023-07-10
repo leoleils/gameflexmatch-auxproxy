@@ -6,13 +6,13 @@ package processmanager
 import (
 	"context"
 	"fmt"
+	"github.com/mitchellh/go-ps"
 	"os"
 	"os/exec"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/mitchellh/go-ps"
 	"google.golang.org/grpc"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
@@ -278,7 +278,7 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 	_, err = updateProcess(clientPort, grpcPort, logPath, res.AppProcess.ID)
 	if err != nil {
 		log.RunLogger.Infof("[process manager] update register process to appgateway failed %+v, the pid is %d and "+
-		"bizpid is %d", err, process.Pid, process.BizPid)
+			"bizpid is %d", err, process.Pid, process.BizPid)
 		return fmt.Errorf("update register process to appgateway failed %+v", err)
 	}
 	process.isRegistered = true
