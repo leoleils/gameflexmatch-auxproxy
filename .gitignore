@@ -5,4 +5,4 @@ cmd/cmd
 .vscode
 go.mod
 go.mod/go.sum
-
+go.mod
