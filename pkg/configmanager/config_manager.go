@@ -145,7 +145,6 @@ func InitConfigManagerFromAppG(interval time.Duration, hostname string, gatewaya
 	once := sync.Once{}
 	once.Do(func() {
 
-		//var fleetID, sgID, instanceID, publicIP, privateIP, err = GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPAndPrivateIPFromFile(gatewayaddr, hostname)
 		// get fleet id, sg id, instance id, public ip, private ip and project id from appGateway
 		var fleetID, sgID, instanceID, publicIP, privateIP, projectID, err = GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPPrivateIPAndProjectIDFromAppGateway(hostname)
 		if err != nil {
@@ -153,9 +152,6 @@ func InitConfigManagerFromAppG(interval time.Duration, hostname string, gatewaya
 			log.RunLogger.Errorf("[%s] get params error: %s", hostname, err.Error())
 			return
 		}
-		//if config.Opts.GatewayAddr != "" {
-		//	gwAddr = config.Opts.GatewayAddr
-		//}
 
 		if config.Opts.CmdFleetId != "" {
 			fleetID = config.Opts.CmdFleetId
@@ -166,17 +162,16 @@ func InitConfigManagerFromAppG(interval time.Duration, hostname string, gatewaya
 		}
 
 		// 校验instance id 和 ip是否为有效地址
-		//if err := checkParam(instanceID, publicIP, privateIP); err != nil {
-		//	retErr = err
-		//	log.RunLogger.Errorf("param invalid, %s", err.Error())
-		//	return
-		//}
+		if err := checkParam(instanceID, publicIP, privateIP); err != nil {
+			retErr = err
+			log.RunLogger.Errorf("param invalid, %s", err.Error())
+			return
+		}
 		log.RunLogger.Infof("[%s] get params success, fleetID:[%s], scaling groupID:[%s], instanceID:[%s], publidIP:[%s], privateIP:[%s], projectID:[%s]",
 			hostname, fleetID, sgID, instanceID, publicIP, privateIP, projectID)
 
 		ConfMgr = &ConfigManager{
-			Interval: interval,
-			//GatewayAddr:   gwAddr,
+			Interval:      interval,
 			GatewayAddr:   gatewayaddr,
 			AuxProxyPort:  config.HttpsPort,
 			ConfigGetChan: make(chan bool),
@@ -434,7 +429,6 @@ func getPublicIPOrPrivateIP(ipType string) (string, error) {
 }
 
 func GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPAndPrivateIPAndProjectID(gatewayAddress, hostName string) (string, string, string, string, string, string, error) {
-	//
 	//与appGateway通信
 	fleetID, sgID, instanceID, publicIP, privateIP, projectID, err := GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPPrivateIPAndProjectIDFromAppGateway(hostName)
 
@@ -444,8 +438,7 @@ func GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPAndPrivateIPAndProjectID
 		return "", "", "", "", "", "", retErr
 	}
 	var resultStruct struct {
-		FleetID string `json:"fleet_id"`
-		//GatewayAddress string `json:"gateway_address"`
+		FleetID        string `json:"fleet_id"`
 		ScalingGroupID string `json:"scaling_group_id"`
 		InstanceID     string `json:"instance_id"`
 		PublicIP       string `json:"public_ip"`
@@ -494,8 +487,6 @@ func GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPAndPrivateIPFromFile(gat
 }
 
 func GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPPrivateIPAndProjectIDFromAppGateway(hostName string) (string, string, string, string, string, string, error) {
-	//check gateway_address
-
 	//send request to appG
 	response, err := clients.GWClient.GetFleetIDSgIDInstanceIDPublicIPPrivateIPProjectIDByHostname(hostName)
 
@@ -503,8 +494,7 @@ func GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPPrivateIPAndProjectIDFro
 		return "", "", "", "", "", "", err
 	}
 	var resultStruct struct {
-		FleetID string `json:"fleet_id"`
-		//GatewayAddress string `json:"gateway_address"`
+		FleetID        string `json:"fleet_id"`
 		ScalingGroupID string `json:"scaling_group_id"`
 		InstanceID     string `json:"instance_id"`
 		PublicIP       string `json:"public_ip"`
@@ -519,26 +509,4 @@ func GetFleetIDAndScalingGroupIDAndInstanceIDAndPublicIPPrivateIPAndProjectIDFro
 	resultStruct.ProjectID = response.ProjectID
 
 	return resultStruct.FleetID, resultStruct.ScalingGroupID, resultStruct.InstanceID, resultStruct.PublicIP, resultStruct.PrivateIP, resultStruct.ProjectID, nil
-}
-
-func sendToAASS(hostName string) (string, string, string, string, string, error) {
-	if hostName == "" {
-		err := fmt.Errorf("inaviable host name %s", hostName)
-		return "", "", "", "", "", err
-	}
-	var resultStruct struct {
-		FleetID string `json:"fleet_id"`
-		//GatewayAddress string `json:"gateway_address"`
-		ScalingGroupID string `json:"scaling_group_id"`
-		InstanceID     string `json:"uuid"`
-		PublicIP       string `json:"public_ip"`
-		PrivateIP      string `json:"private_ip"`
-	}
-	resultStruct.FleetID = "fleet_ip"
-	resultStruct.ScalingGroupID = "scalinggroup_id"
-	resultStruct.InstanceID = "instance_id"
-	resultStruct.PublicIP = "public_ip"
-	resultStruct.PrivateIP = "private_ip"
-	return resultStruct.FleetID, resultStruct.ScalingGroupID, resultStruct.InstanceID, resultStruct.PublicIP, resultStruct.PrivateIP, nil
-
 }

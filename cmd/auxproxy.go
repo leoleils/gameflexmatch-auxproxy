@@ -115,12 +115,6 @@ func main() {
 		// 4. init gateway client
 		clients.InitGatewayClient(configmanager.ConfMgr.GatewayAddr)
 	}
-	//if err != nil {
-	//	log.RunLogger.Errorf("[main] failed to init config manager for %v", err)
-	//	return
-	//}
-	//// 3. init gateway client
-	//clients.InitGatewayClient(configmanager.ConfMgr.GatewayAddr)
 
 	// 5. let config manager to get runtime config
 	configmanager.ConfMgr.Work()

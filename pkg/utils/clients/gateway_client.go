@@ -516,18 +516,9 @@ func (g *GatewayClient) GetFleetIDSgIDInstanceIDPublicIPPrivateIPProjectIDByHost
 
 	var code int
 	var buf []byte
-	//reqOK := false
-	////获取FleetID,ScalingGroupID,InstanceID,PublicIP,PrivateIP，失败每隔2s重试一次，最多30次
-	//for i := 0; i < 10; i++ {
-	//	code, buf, _, err = DoRequest(g.Cli, req)
-	//	if err != nil || code != http.StatusOK {
-	//		log.RunLogger.Errorf("[config manager] get fleetID-sgID-instanceID-publicIP-privateIP error:%+v", err)
-	//		time.Sleep(2 * time.Second)
-	//		continue
-	//	}
-	//}
+
 	code, buf, _, err = DoRequest(g.Cli, req)
-	//code, buf, _, err := DoRequest(g.Cli, req)
+
 	if err != nil {
 		log.RunLogger.Errorf("[gateway client] failed to get runtime config status code %d error %v",
 			code, err)
@@ -540,7 +531,6 @@ func (g *GatewayClient) GetFleetIDSgIDInstanceIDPublicIPPrivateIPProjectIDByHost
 		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 
-	//var rtcResp apis.ShowInstanceConfigurationResponse
 	var appgRresp apis.FleetIDScalingGroupIDInstanceIDPublicIPPrivateIPProjectIDResponse
 	err = json.Unmarshal(buf, &appgRresp)
 	if err != nil {
