@@ -320,7 +320,7 @@ func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 }
 
 func getFleetIDAndGWAddrAndScalingGroupIDFromFile() (string, string, string, error) {
-	buf, err := ioutil.ReadFile("config.txt")
+	buf, err := ioutil.ReadFile("C:/config.txt")
 	if err != nil {
 		log.RunLogger.Errorf("[config manager] getFleetIDAndGWAddrAndScalingGroupIDFromFile err:%v", err)
 		return "", "", "", err
