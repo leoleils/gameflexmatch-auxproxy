@@ -10,7 +10,6 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 
@@ -41,7 +40,7 @@ func init() {
 	flag.BoolVar(&config.Opts.EnableTest, "enable-test-mode", false, "test enable")
 	flag.StringVar(&config.Opts.GCMKey, "gcm-key", "", "gcm decode or encode key")
 	flag.StringVar(&config.Opts.GCMNonce, "gcm-nonce", "", "gcm decode or encode nonce")
-	flag.StringVar(&config.Opts.InitMode, "init mode", "", "get params from appG")
+	flag.StringVar(&config.Opts.InitMode, "init mode", "", "pod or esc")
 }
 
 // ReturnErr return when err is not nil
@@ -77,8 +76,6 @@ func main() {
 	mode = os.Getenv("MODE")
 	hostname := os.Getenv("HOSTNAME")
 	gatewayaddress := os.Getenv("GATEWAYADDRESS")
-	//将mode转成int类型的runningMode
-	runningMode, _ := strconv.Atoi(mode)
 
 	// 1. init process manager
 	processmanager.InitProcessManager()
@@ -92,9 +89,9 @@ func main() {
 	log.RunLogger.Infof("auxproxyaddr %s, port %s", config.Opts.AuxProxyAddr, p)
 
 	//根据模式不同选择不同的参数配置方式
-	// mode为1 选择通过appG初始化参数
-	// mode不为1（默认为0），采用原有的参数配置方式
-	if runningMode == 1 {
+	// mode为pod，为容器化加载模式， 选择通过appG初始化参数
+	// 否则采用原有的参数配置方式
+	if mode == "pod" {
 		// 3. init gateway client
 		clients.InitGatewayClient(gatewayaddress)
 
