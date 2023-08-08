@@ -40,7 +40,7 @@ func init() {
 	flag.BoolVar(&config.Opts.EnableTest, "enable-test-mode", false, "test enable")
 	flag.StringVar(&config.Opts.GCMKey, "gcm-key", "", "gcm decode or encode key")
 	flag.StringVar(&config.Opts.GCMNonce, "gcm-nonce", "", "gcm decode or encode nonce")
-	flag.StringVar(&config.Opts.InitMode, "init mode", "", "pod or esc")
+	flag.StringVar(&config.Opts.InitMode, "init mode", "", "pod or ecs")
 }
 
 // ReturnErr return when err is not nil
