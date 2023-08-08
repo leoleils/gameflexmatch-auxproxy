@@ -7,15 +7,15 @@
 package config
 
 const (
-	SccConfigPath     = "/home/auxproxy/security/scc.conf"
-	HttpsCertFilePath = "/home/auxproxy/security/tls.crt"
-	HttpsKeyFilePath  = "/home/auxproxy/security/tls.key"
+	SccConfigPath     = "/etc/auxproxy/security/scc.conf"
+	HttpsCertFilePath = "/etc/auxproxy/security/tls.crt"
+	HttpsKeyFilePath  = "/etc/auxproxy/security/tls.key"
 
-	ClientHmacConfFilePath = "/home/auxproxy/security/client_hmac_conf.json"
-	ServerHmacConfFilePath = "/home/auxproxy/security/server_hmac_conf.json"
+	ClientHmacConfFilePath = "/etc/auxproxy/security/client_hmac_conf.json"
+	ServerHmacConfFilePath = "/etc/auxproxy/security/server_hmac_conf.json"
 
 	// 应用包配置
-	BuildPathPrefix    = "/usr/local/app"
-	DownloadPathPrefix = "/usr/local/download"
-	RunLoggerPath      = "/home/auxproxy/log/run.log"
+	BuildPathPrefix    = "/local/app"
+	DownloadPathPrefix = "/local/download"
+	RunLoggerPath      = "/etc/auxproxy/log/run.log"
 )

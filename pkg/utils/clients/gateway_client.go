@@ -24,6 +24,8 @@ const (
 	ServerSessionActiveState = "ACTIVE"
 )
 
+const ConfigFromAppG = "v1/get-config"
+
 type GatewayClient struct {
 	Cli         *Client
 	GatewayAddr string
@@ -504,15 +506,14 @@ func (g *GatewayClient) TerminateServerSessionAllRelativeResources(id string) er
 }
 
 // 从appG通过hostname得到FleetID,ScalingGroupID,InstanceID,PublicIP,PrivateIP
-func (g *GatewayClient) GetFleetIDSgIDInstanceIDPublicIPPrivateIPProjectIDByHostname(hostname string) (*apis.FleetIDScalingGroupIDInstanceIDPublicIPPrivateIPProjectID, error) {
+func (g *GatewayClient) GetGetConfigFromAppGatewayByHostname(hostname string) (*apis.ConfigFromAppG, error) {
 	req, err := NewRequest("GET",
-		fmt.Sprintf("https://%s/v1/getfleetID-sgID-instanceID-publicIP-privateIP-projectID/%s", g.GatewayAddr, hostname),
+		fmt.Sprintf("https://%s/%s/%s", g.GatewayAddr, ConfigFromAppG, hostname),
 		map[string][]string{}, nil)
 	if err != nil {
 		log.RunLogger.Errorf("[config manager] failed to get runtime config for %v", err)
 		return nil, err
 	}
-	log.RunLogger.Infof("[config manager] GetFleet_ID SgID InstanceID PublicIP PrivateIP ProjectID req %+v", req)
 
 	var code int
 	var buf []byte
@@ -531,11 +532,12 @@ func (g *GatewayClient) GetFleetIDSgIDInstanceIDPublicIPPrivateIPProjectIDByHost
 		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 
-	var appgRresp apis.FleetIDScalingGroupIDInstanceIDPublicIPPrivateIPProjectIDResponse
+	var appgRresp apis.ConfigFromAppGResponse
 	err = json.Unmarshal(buf, &appgRresp)
 	if err != nil {
 		log.RunLogger.Errorf("[config manager] failed to unmarshal runtime config for %v", err)
 		return nil, err
 	}
-	return &appgRresp.FleetIDScalingGroupIDInstanceIDPublicIPPrivateIPProjectID, nil
+	log.RunLogger.Infof("[config manager] Get config from AppGateway success")
+	return &appgRresp.ConfigFromAppG, nil
 }
