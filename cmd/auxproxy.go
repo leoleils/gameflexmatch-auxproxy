@@ -40,7 +40,7 @@ func init() {
 	flag.BoolVar(&config.Opts.EnableTest, "enable-test-mode", false, "test enable")
 	flag.StringVar(&config.Opts.GCMKey, "gcm-key", "", "gcm decode or encode key")
 	flag.StringVar(&config.Opts.GCMNonce, "gcm-nonce", "", "gcm decode or encode nonce")
-	flag.StringVar(&config.Opts.InitMode, "init mode", "", "pod or ecs")
+	flag.StringVar(&config.Opts.InitMode, "INSTANCE_TYPE", "", "POD or VM")
 }
 
 // ReturnErr return when err is not nil
@@ -73,7 +73,7 @@ func main() {
 	if config.Opts.InitMode != "" {
 		mode = config.Opts.InitMode
 	}
-	mode = os.Getenv("MODE")
+	mode = os.Getenv("INSTANCE_TYPE")
 	hostname := os.Getenv("HOSTNAME")
 	gatewayaddress := os.Getenv("GATEWAYADDRESS")
 
@@ -91,7 +91,7 @@ func main() {
 	//根据模式不同选择不同的参数配置方式
 	// mode为pod，为容器化加载模式， 选择通过appG初始化参数
 	// 否则采用原有的参数配置方式
-	if mode == "pod" {
+	if mode == "POD" {
 		// 3. init gateway client
 		clients.InitGatewayClient(gatewayaddress)
 
