@@ -91,27 +91,7 @@ func main() {
 	//根据模式不同选择不同的参数配置方式
 	// mode为pod，为容器化加载模式， 选择通过appG初始化参数
 	// 否则采用原有的参数配置方式
-	if mode == "POD" {
-		// 3. init gateway client
-		clients.InitGatewayClient(gatewayaddress)
-
-		// 4. init config manager
-		err = configmanager.InitConfigManagerFromAppG(60*time.Second, hostname, gatewayaddress) // default config fetch interval
-		if err != nil {
-			log.RunLogger.Errorf("[main] failed to init config manager for %v", err)
-			return
-		}
-	} else {
-		// 3. init config manager
-		err = configmanager.InitConfigManager(60 * time.Second) // default config fetch interval
-
-		if err != nil {
-			log.RunLogger.Errorf("[main] failed to init config manager for %v", err)
-			return
-		}
-		// 4. init gateway client
-		clients.InitGatewayClient(configmanager.ConfMgr.GatewayAddr)
-	}
+	getConfig(mode, gatewayaddress, hostname)
 
 	// 5. let config manager to get runtime config
 	configmanager.ConfMgr.Work()
@@ -137,4 +117,29 @@ func main() {
 	signal.Notify(c, syscall.SIGINT, syscall.SIGTERM)
 	<-c
 
+}
+
+func getConfig(mode, gatewayaddress, hostname string) {
+	if mode == "POD" {
+		// init gateway client
+		clients.InitGatewayClient(gatewayaddress)
+
+		//  init config manager
+		err := configmanager.InitConfigManagerFromAppG(60*time.Second, hostname, gatewayaddress) // default config fetch interval
+		if err != nil {
+			log.RunLogger.Errorf("[main] failed to init config manager for %v", err)
+			return
+		}
+
+	} else {
+		// init config manager
+		err := configmanager.InitConfigManager(60 * time.Second) // default config fetch interval
+
+		if err != nil {
+			log.RunLogger.Errorf("[main] failed to init config manager for %v", err)
+			return
+		}
+		//  init gateway client
+		clients.InitGatewayClient(configmanager.ConfMgr.GatewayAddr)
+	}
 }
