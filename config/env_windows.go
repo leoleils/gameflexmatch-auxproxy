@@ -1,4 +1,6 @@
+//go:build windows
 // +build windows
+
 // Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
 
 // windows环境变量

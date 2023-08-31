@@ -46,10 +46,11 @@ type Options struct {
 	LogLevel          string
 
 	EnableBuild bool
-	EnableTest	bool
+	EnableTest  bool
 
-	GCMKey				string
-	GCMNonce			string
+	GCMKey   string
+	GCMNonce string
+	InitMode string
 }
 
 type ClientHmacConfig struct {
