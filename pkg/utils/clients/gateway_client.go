@@ -5,14 +5,13 @@ package clients
 
 import (
 	"bytes"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"sync"
-
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 )
 
 const (
@@ -21,9 +20,11 @@ const (
 )
 
 const (
-	ListLimit = 100
+	ListLimit                = 100
 	ServerSessionActiveState = "ACTIVE"
 )
+
+const ConfigFromAppG = "v1/get-config"
 
 type GatewayClient struct {
 	Cli         *Client
@@ -502,4 +503,41 @@ func (g *GatewayClient) TerminateServerSessionAllRelativeResources(id string) er
 		return fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
 	}
 	return nil
+}
+
+// 从appG通过hostname得到FleetID,ScalingGroupID,InstanceID,PublicIP,PrivateIP
+func (g *GatewayClient) GetGetConfigFromAppGatewayByHostname(hostname string) (*apis.ConfigFromAppG, error) {
+	req, err := NewRequest("GET",
+		fmt.Sprintf("https://%s/%s/%s", g.GatewayAddr, ConfigFromAppG, hostname),
+		map[string][]string{}, nil)
+	if err != nil {
+		log.RunLogger.Errorf("[config manager] failed to get runtime config for %v", err)
+		return nil, err
+	}
+
+	var code int
+	var buf []byte
+
+	code, buf, _, err = DoRequest(g.Cli, req)
+
+	if err != nil {
+		log.RunLogger.Errorf("[gateway client] failed to get runtime config status code %d error %v",
+			code, err)
+		return nil, err
+	}
+
+	if code != http.StatusOK {
+		log.RunLogger.Errorf("[gateway client]failed to get runtime config "+
+			"status code is %d, respBuf:%v", code, string(buf))
+		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
+	}
+
+	var appgRresp apis.ConfigFromAppGResponse
+	err = json.Unmarshal(buf, &appgRresp)
+	if err != nil {
+		log.RunLogger.Errorf("[config manager] failed to unmarshal runtime config for %v", err)
+		return nil, err
+	}
+	log.RunLogger.Infof("[config manager] Get config from AppGateway success")
+	return &appgRresp.ConfigFromAppG, nil
 }
