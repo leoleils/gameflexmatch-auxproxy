@@ -27,8 +27,8 @@ import (
 )
 
 const (
-	Retries          = 3
-	WaitTimeInterval = 10
+	Retries          = 10
+	WaitTimeInterval = 2
 )
 
 type GrpcServer struct {
