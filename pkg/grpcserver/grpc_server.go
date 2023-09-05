@@ -26,6 +26,11 @@ import (
 	auxproxyservice "codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/sdk/auxproxy_service"
 )
 
+const (
+	Retries          = 3
+	WaitTimeInterval = 10
+)
+
 type GrpcServer struct {
 	FleetID    string
 	InstanceID string
@@ -49,8 +54,6 @@ func InitGrpcServer(fleetID, instanceID string, addr string) {
 	})
 }
 
-var Retries = 3
-
 // Work let grpc server work
 func (g *GrpcServer) Work() error {
 	var lis net.Listener
@@ -62,7 +65,7 @@ func (g *GrpcServer) Work() error {
 			break
 		}
 		log.RunLogger.Errorf("do listen %s failed, retry: %d, err: %s", g.Addr, count+1, err)
-		time.Sleep(20 * time.Second)
+		time.Sleep(WaitTimeInterval * time.Second)
 	}
 	//为了避免最后一次休眠期间，占用端口的进程又释放了端口，所以再监听一次
 	if err != nil {
