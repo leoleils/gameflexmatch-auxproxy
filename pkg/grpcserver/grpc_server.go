@@ -89,8 +89,9 @@ func (g *GrpcServer) Work() error {
 			c1 := exec.Command("bash", "-c", "netstat -antulp | grep "+g.Addr)
 			out1, _ := c1.CombinedOutput()
 			res1 := reg.FindAllString(string(out1), -1)
-			pid := strings.Split(res1[len(res1)-1], "/")[0]
-			c2 := exec.Command("bash", "-c", " kill -9 "+pid)
+			str := strings.Split(res1[len(res1)-1], "/") // PID/processName
+			log.RunLogger.Infof("the process : " + str[1] + " occupies the gRPC Server default port")
+			c2 := exec.Command("bash", "-c", " kill -9 "+str[0])
 			c2.Run()
 		}
 		return err
