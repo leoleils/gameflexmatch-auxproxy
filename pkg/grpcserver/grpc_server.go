@@ -65,6 +65,23 @@ func (g *GrpcServer) Work() error {
 			break
 		}
 		log.RunLogger.Errorf("do listen %s failed, retry: %d, err: %s", g.Addr, count+1, err)
+		var reg = regexp.MustCompile("[^\\s]+")
+		if runtime.GOOS == "windows" {
+			c1 := exec.Command("powershell.exe", "netstat -ano | findstr "+g.Addr)
+			out1, _ := c1.CombinedOutput()
+			res1 := reg.FindAllString(string(out1), -1)
+			c2 := exec.Command("powershell.exe", "tasklist | findstr "+res1[4])
+			out2, _ := c2.CombinedOutput()
+			res2 := reg.FindAllString(string(out2), -1)
+			log.RunLogger.Infof("the process : " + res2[0] + " occupies the gRPC Server default port")
+		} else if runtime.GOOS == "linux" {
+			c1 := exec.Command("bash", "-c", "netstat -antulp | grep "+g.Addr)
+			out1, _ := c1.CombinedOutput()
+			res1 := reg.FindAllString(string(out1), -1)
+			res2 := strings.Split(res1[6], "/") // PID/processName
+			log.RunLogger.Infof("the process : " + res2[1] + " occupies the gRPC Server default port")
+		}
+		log.RunLogger.Infof("wait %d seconds, then do listen %s again.", WaitTimeInterval, g.Addr)
 		time.Sleep(WaitTimeInterval * time.Second)
 	}
 	//为了避免最后一次休眠期间，占用端口的进程又释放了端口，所以再监听一次
@@ -72,31 +89,9 @@ func (g *GrpcServer) Work() error {
 		lis, err = net.Listen("tcp", g.Addr)
 	}
 	if err != nil {
-		log.RunLogger.Errorf("[status center] failed to listen : " + g.Addr)
+		log.RunLogger.Infof("sorry, multiple attempts to listen %s , but still failed." + g.Addr)
 		log.RunLogger.Infof("Find the process that occupies the GRPC Server default port. Then, kill it and restart the AuxProxy.")
-		var reg = regexp.MustCompile("[^\\s]+")
-		if runtime.GOOS == "windows" {
-			//查看gRPC端口的使用情况
-			c1 := exec.Command("powershell.exe", "netstat -ano | findstr "+g.Addr)
-			out1, _ := c1.CombinedOutput()
-			res1 := reg.FindAllString(string(out1), -1) //按单个或多个空格分开字符串
-			//查看占用gRPC端口的进程
-			c2 := exec.Command("powershell.exe", "tasklist | findstr "+res1[4])
-			out2, _ := c2.CombinedOutput()
-			res2 := reg.FindAllString(string(out2), -1)
-			log.RunLogger.Infof("the process : " + res2[0] + " occupies the gRPC Server default port")
-			//杀死占用gRPC端口的进程
-			c3 := exec.Command("powershell.exe", "taskkill /T /F /PID "+res1[4])
-			c3.Run()
-		} else if runtime.GOOS == "linux" {
-			c1 := exec.Command("bash", "-c", "netstat -antulp | grep "+g.Addr)
-			out1, _ := c1.CombinedOutput()
-			res1 := reg.FindAllString(string(out1), -1)
-			str := strings.Split(res1[len(res1)-1], "/") // PID/processName
-			log.RunLogger.Infof("the process : " + str[1] + " occupies the gRPC Server default port")
-			c2 := exec.Command("bash", "-c", " kill -9 "+str[0])
-			c2.Run()
-		}
+		killProcess(g.Addr)
 		return err
 	}
 	gs := grpc.NewServer()
@@ -104,6 +99,34 @@ func (g *GrpcServer) Work() error {
 	go gs.Serve(lis)
 	log.RunLogger.Infof("[grpc server] succeed to start grpc server")
 	return nil
+}
+
+func killProcess(addr string) {
+	var reg = regexp.MustCompile("[^\\s]+")
+	if runtime.GOOS == "windows" {
+		//查看gRPC端口的使用情况
+		c1 := exec.Command("powershell.exe", "netstat -ano | findstr "+addr)
+		out1, _ := c1.CombinedOutput()
+		res1 := reg.FindAllString(string(out1), -1) //按单个或多个空格分开字符串
+		//查看占用gRPC端口的进程
+		c2 := exec.Command("powershell.exe", "tasklist | findstr "+res1[4])
+		out2, _ := c2.CombinedOutput()
+		res2 := reg.FindAllString(string(out2), -1)
+		log.RunLogger.Infof("the process : " + res2[0] + " occupies the gRPC Server default port")
+		//杀死占用gRPC端口的进程
+		c3 := exec.Command("powershell.exe", "taskkill /T /F /PID "+res1[4])
+		c3.Run()
+		log.RunLogger.Infof("the process : " + res2[0] + " already was killed successfully.")
+	} else if runtime.GOOS == "linux" {
+		c1 := exec.Command("bash", "-c", "netstat -antulp | grep "+addr)
+		out1, _ := c1.CombinedOutput()
+		res1 := reg.FindAllString(string(out1), -1)
+		res2 := strings.Split(res1[6], "/")
+		log.RunLogger.Infof("the process : " + res2[1] + " occupies the gRPC Server default port")
+		c2 := exec.Command("bash", "-c", " kill -9 "+res2[0])
+		c2.Run()
+		log.RunLogger.Infof("the process : " + res2[1] + " already was killed successfully.")
+	}
 }
 
 // ProcessReady process ready service
