@@ -6,11 +6,15 @@ package grpcserver
 import (
 	"context"
 	"fmt"
-	"net"
-	"strconv"
-	"sync"
-
 	"google.golang.org/grpc"
+	"net"
+	"os/exec"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/common"
@@ -20,6 +24,11 @@ import (
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/errors"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 	auxproxyservice "codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/sdk/auxproxy_service"
+)
+
+const (
+	Retries          = 10
+	WaitTimeInterval = 2
 )
 
 type GrpcServer struct {
@@ -47,18 +56,81 @@ func InitGrpcServer(fleetID, instanceID string, addr string) {
 
 // Work let grpc server work
 func (g *GrpcServer) Work() error {
-	lis, err := net.Listen("tcp", g.Addr)
+	var lis net.Listener
+	var err error
+	var count int
+	if len(strings.Split(g.Addr, ":")) < 2 {
+		log.RunLogger.Errorf("Incorrect IP address specification. no IP or Port")
+		return fmt.Errorf("Incorrect IP Address + %s ", g.Addr)
+	}
+	port := strings.Split(g.Addr, ":")[1]
+	for count = 0; count < Retries; count++ {
+		lis, err = net.Listen("tcp", g.Addr)
+		if err == nil {
+			break
+		}
+		log.RunLogger.Errorf("do listen %s failed, retry: %d, err: %s", g.Addr, count+1, err)
+		var reg = regexp.MustCompile("[^\\s]+")
+		if runtime.GOOS == "windows" {
+			c1 := exec.Command("powershell.exe", "netstat -ano | findstr "+port)
+			out1, _ := c1.CombinedOutput()
+			res1 := reg.FindAllString(string(out1), -1)
+			c2 := exec.Command("powershell.exe", "tasklist | findstr "+res1[len(res1)-1])
+			out2, _ := c2.CombinedOutput()
+			res2 := reg.FindAllString(string(out2), -1)
+			log.RunLogger.Infof("the process : < " + strings.Join(res2, " ") + " > occupies the gRPC Server default port")
+		} else if runtime.GOOS == "linux" {
+			c1 := exec.Command("bash", "-c", "netstat -antulp | grep "+port)
+			out1, _ := c1.CombinedOutput()
+			res1 := reg.FindAllString(string(out1), -1)
+			log.RunLogger.Infof("the process : < " + strings.Join(res1, " ") + " > occupies the gRPC Server default port")
+		}
+		log.RunLogger.Infof("wait %d seconds, then do listen %s again.", WaitTimeInterval, g.Addr)
+		time.Sleep(WaitTimeInterval * time.Second)
+	}
+	//为了避免最后一次休眠期间，占用端口的进程又释放了端口，所以再监听一次
 	if err != nil {
-		log.RunLogger.Errorf("[status center] failed to listen: %v", err)
+		lis, err = net.Listen("tcp", g.Addr)
+	}
+	if err != nil {
+		log.RunLogger.Infof("sorry, multiple attempts to listen %s , but still failed ", g.Addr)
+		log.RunLogger.Infof("Find the process that occupies the GRPC Server default port. Then, kill it and restart the AuxProxy.")
+		killProcess(port)
 		return err
 	}
-
 	gs := grpc.NewServer()
 	auxproxyservice.RegisterScaseGrpcSdkServiceServer(gs, g)
 	go gs.Serve(lis)
-
 	log.RunLogger.Infof("[grpc server] succeed to start grpc server")
 	return nil
+}
+
+func killProcess(port string) {
+	var reg = regexp.MustCompile("[^\\s]+")
+	if runtime.GOOS == "windows" {
+		//查看gRPC端口的使用情况
+		c1 := exec.Command("powershell.exe", "netstat -ano | findstr "+port)
+		out1, _ := c1.CombinedOutput()
+		res1 := reg.FindAllString(string(out1), -1) //按单个或多个空格分开字符串
+		//查看占用gRPC端口的进程
+		c2 := exec.Command("powershell.exe", "tasklist | findstr "+res1[len(res1)-1])
+		out2, _ := c2.CombinedOutput()
+		res2 := reg.FindAllString(string(out2), -1)
+		log.RunLogger.Infof("the process : < " + strings.Join(res2, " ") + " > occupies the gRPC Server default port")
+		//杀死占用gRPC端口的进程
+		c3 := exec.Command("powershell.exe", "taskkill /T /F /PID "+res1[len(res1)-1])
+		c3.Run()
+		log.RunLogger.Infof("the process : < " + res2[0] + " > already was killed successfully.")
+	} else if runtime.GOOS == "linux" {
+		c1 := exec.Command("bash", "-c", "netstat -antulp | grep "+port)
+		out1, _ := c1.CombinedOutput()
+		res1 := reg.FindAllString(string(out1), -1)
+		log.RunLogger.Infof("the process : < " + strings.Join(res1, " ") + " > occupies the gRPC Server default port")
+		res2 := strings.Split(res1[len(res1)-1], "/")
+		c2 := exec.Command("bash", "-c", " kill -9 "+res2[0])
+		c2.Run()
+		log.RunLogger.Infof("the Pid/ProcessName : < " + res1[len(res1)-1] + " > already was killed successfully.")
+	}
 }
 
 // ProcessReady process ready service
