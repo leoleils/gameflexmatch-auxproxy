@@ -101,14 +101,14 @@ func handleCommandInWindows(port string, flag bool) {
 	c1 := exec.Command("powershell.exe", "netstat -ano | findstr "+port)
 	out1, err1 := c1.CombinedOutput()
 	if err1 != nil {
-		log.RunLogger.Errorf("failed to exec the command: netstat -ano | findstr %s , err is : %s", port, err1)
+		log.RunLogger.Errorf("failed to exec the command: netstat -ano | findstr %s , err is : %v", port, err1)
 	}
 	res1 := reg.FindAllString(string(out1), -1)
 	// 查看占用gRPC端口的进程
 	c2 := exec.Command("powershell.exe", "tasklist | findstr "+res1[len(res1)-1])
 	out2, err2 := c2.CombinedOutput()
 	if err2 != nil {
-		log.RunLogger.Errorf("failed to exec the command: tasklist | findstr %s , err is : %s ", res1[len(res1)-1], err2)
+		log.RunLogger.Errorf("failed to exec the command: tasklist | findstr %s , err is : %v ", res1[len(res1)-1], err2)
 	}
 	res2 := reg.FindAllString(string(out2), -1)
 	log.RunLogger.Infof("the process : < " + strings.Join(res2, " ") + " > occupies the gRPC Server default port")
@@ -117,7 +117,7 @@ func handleCommandInWindows(port string, flag bool) {
 		c3 := exec.Command("powershell.exe", "taskkill /T /F /PID "+res1[len(res1)-1])
 		err3 := c3.Run()
 		if err3 != nil {
-			log.RunLogger.Errorf("failed to exec the command: taskkill /T /F /PID %s , err is: %s", res1[len(res1)-1], err3)
+			log.RunLogger.Errorf("failed to exec the command: taskkill /T /F /PID %s , err is: %v", res1[len(res1)-1], err3)
 		}
 		log.RunLogger.Infof("the process : < " + res2[0] + " > already was killed successfully.")
 	}
@@ -128,7 +128,7 @@ func handleCommandInLinux(port string, flag bool) {
 	c1 := exec.Command("bash", "-c", "netstat -antulp | grep "+port)
 	out1, err1 := c1.CombinedOutput()
 	if err1 != nil {
-		log.RunLogger.Errorf("failed to exec the command: netstat -antulp | grep %s , err is : %s", port, err1)
+		log.RunLogger.Errorf("failed to exec the command: netstat -antulp | grep %s , err is : %v", port, err1)
 	}
 	res1 := reg.FindAllString(string(out1), -1)
 	log.RunLogger.Infof("the process : < " + strings.Join(res1, " ") + " > occupies the gRPC Server default port")
@@ -137,7 +137,7 @@ func handleCommandInLinux(port string, flag bool) {
 		c2 := exec.Command("bash", "-c", " kill -9 "+res2[0])
 		err2 := c2.Run()
 		if err2 != nil {
-			log.RunLogger.Errorf("failed to exec the command: kill -9 %s , err is : ", res2[0], err2)
+			log.RunLogger.Errorf("failed to exec the command: kill -9 %s , err is : %v", res2[0], err2)
 		}
 		log.RunLogger.Infof("the Pid/ProcessName : < " + res1[len(res1)-1] + " > already was killed successfully.")
 	}
