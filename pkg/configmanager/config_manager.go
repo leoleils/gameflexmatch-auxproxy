@@ -25,7 +25,8 @@ const (
 )
 
 const (
-	maxRetry = 10
+	maxRetry         = 10
+	WaitTimeInterval = 2
 )
 
 type Config struct {
@@ -293,11 +294,11 @@ func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 	var buf []byte
 	reqOK := false
 	// 获取user_data参数，失败每隔2s重试一次，最多10次
-	for i := 0; i < 10; i++ {
+	for i := 0; i < maxRetry && reqOK == false; i++ {
 		code, buf, _, err = clients.DoRequest(cli, req)
 		if err != nil || code != http.StatusOK {
 			log.RunLogger.Errorf("[config manager] get user_data error:%+v", err)
-			time.Sleep(2 * time.Second)
+			time.Sleep(WaitTimeInterval * time.Second)
 			continue
 		}
 		reqOK = true
@@ -354,11 +355,11 @@ func GetMetaDataConfig() (*Meta, error) {
 	var buf []byte
 	var reqErr error
 	reqOK := false
-	// 获取metadata参数，失败每隔2s重试一次，最多30次
-	for i := 0; i < 30; i++ {
+	// 获取metadata参数，失败每隔2s重试一次，最多10次
+	for i := 0; i < maxRetry && reqOK == false; i++ {
 		code, buf, _, reqErr = clients.DoRequest(cli, req)
 		if reqErr != nil || code != http.StatusOK {
-			time.Sleep(2 * time.Second)
+			time.Sleep(WaitTimeInterval * time.Second)
 			continue
 		}
 		reqOK = true

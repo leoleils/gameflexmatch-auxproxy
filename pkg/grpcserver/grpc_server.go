@@ -6,11 +6,15 @@ package grpcserver
 import (
 	"context"
 	"fmt"
-	"net"
-	"strconv"
-	"sync"
-
 	"google.golang.org/grpc"
+	"net"
+	"os/exec"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/common"
@@ -20,6 +24,11 @@ import (
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/errors"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 	auxproxyservice "codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/sdk/auxproxy_service"
+)
+
+const (
+	Retries          = 10
+	WaitTimeInterval = 2
 )
 
 type GrpcServer struct {
@@ -47,18 +56,99 @@ func InitGrpcServer(fleetID, instanceID string, addr string) {
 
 // Work let grpc server work
 func (g *GrpcServer) Work() error {
-	lis, err := net.Listen("tcp", g.Addr)
+	var lis net.Listener
+	var err error
+	var count int
+	if len(strings.Split(g.Addr, ":")) < 2 {
+		log.RunLogger.Errorf("Incorrect IP address specification. no IP or Port")
+		return fmt.Errorf("Incorrect IP Address + %s ", g.Addr)
+	}
+	port := strings.Split(g.Addr, ":")[1]
+	for count = 0; count < Retries; count++ {
+		lis, err = net.Listen("tcp", g.Addr)
+		if err == nil {
+			break
+		}
+		log.RunLogger.Errorf("do listen %s failed, retry: %d, err: %s", g.Addr, count+1, err)
+		if runtime.GOOS == "windows" {
+			handleCommandInWindows(port, false)
+		} else if runtime.GOOS == "linux" {
+			handleCommandInLinux(port, false)
+		}
+		log.RunLogger.Infof("wait %d seconds, then do listen %s again.", WaitTimeInterval, g.Addr)
+		time.Sleep(WaitTimeInterval * time.Second)
+	}
+	//为了避免最后一次休眠期间，占用端口的进程又释放了端口，所以再监听一次
 	if err != nil {
-		log.RunLogger.Errorf("[status center] failed to listen: %v", err)
+		lis, err = net.Listen("tcp", g.Addr)
+	}
+	if err != nil {
+		log.RunLogger.Infof("sorry, multiple attempts to listen %s , but still failed ", g.Addr)
+		log.RunLogger.Infof("Find the process that occupies the GRPC Server default port. Then, kill it and restart the AuxProxy.")
+		killProcess(port)
 		return err
 	}
-
 	gs := grpc.NewServer()
 	auxproxyservice.RegisterScaseGrpcSdkServiceServer(gs, g)
 	go gs.Serve(lis)
-
 	log.RunLogger.Infof("[grpc server] succeed to start grpc server")
 	return nil
+}
+
+func handleCommandInWindows(port string, flag bool) {
+	var reg = regexp.MustCompile("[^\\s]+")
+	// 查看gRPC端口的使用情况
+	c1 := exec.Command("powershell.exe", "netstat -ano | findstr "+port)
+	out1, err1 := c1.CombinedOutput()
+	if err1 != nil {
+		log.RunLogger.Errorf("failed to exec the command: netstat -ano | findstr %s , err is : %v", port, err1)
+	}
+	res1 := reg.FindAllString(string(out1), -1)
+	// 查看占用gRPC端口的进程
+	c2 := exec.Command("powershell.exe", "tasklist | findstr "+res1[len(res1)-1])
+	out2, err2 := c2.CombinedOutput()
+	if err2 != nil {
+		log.RunLogger.Errorf("failed to exec the command: tasklist | findstr %s , err is : %v ", res1[len(res1)-1], err2)
+	}
+	res2 := reg.FindAllString(string(out2), -1)
+	log.RunLogger.Infof("the process : < %s > occupies the gRPC Server default port", strings.Join(res2, " "))
+	if flag {
+		//杀死占用gRPC端口的进程
+		c3 := exec.Command("powershell.exe", "taskkill /T /F /PID "+res1[len(res1)-1])
+		err3 := c3.Run()
+		if err3 != nil {
+			log.RunLogger.Errorf("failed to exec the command: taskkill /T /F /PID %s , err is: %v", res1[len(res1)-1], err3)
+		}
+		log.RunLogger.Infof("the process : < %s > already was killed. AuxProxy will restart.", res2[0])
+	}
+}
+
+func handleCommandInLinux(port string, flag bool) {
+	var reg = regexp.MustCompile("[^\\s]+")
+	c1 := exec.Command("bash", "-c", "netstat -antulp | grep "+port)
+	out1, err1 := c1.CombinedOutput()
+	if err1 != nil {
+		log.RunLogger.Errorf("failed to exec the command: netstat -antulp | grep %s , err is : %v", port, err1)
+	}
+	res1 := reg.FindAllString(string(out1), -1)
+	log.RunLogger.Infof("the process : < %s > occupies the gRPC Server default port", strings.Join(res1, " "))
+	if flag {
+		res2 := strings.Split(res1[len(res1)-1], "/")
+		c2 := exec.Command("bash", "-c", " kill -9 "+res2[0])
+		err2 := c2.Run()
+		if err2 != nil {
+			log.RunLogger.Errorf("failed to exec the command: kill -9 %s , err is : %v", res2[0], err2)
+		}
+		log.RunLogger.Infof("the Pid/ProcessName : < %s > already was killed. AuxProxy will restart", res1[len(res1)-1])
+	}
+}
+
+func killProcess(port string) {
+	if runtime.GOOS == "windows" {
+		handleCommandInWindows(port, true)
+	} else if runtime.GOOS == "linux" {
+		handleCommandInLinux(port, true)
+	}
 }
 
 // ProcessReady process ready service
