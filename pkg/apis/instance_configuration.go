@@ -7,6 +7,7 @@ type InstanceConfiguration struct {
 	RuntimeConfiguration                    RuntimeConfiguration `json:"runtime_configuration"`
 	ServerSessionProtectionPolicy           string               `json:"server_session_protection_policy"`
 	ServerSessionProtectionTimeLimitMinutes int                  `json:"server_session_protection_time_limit_minutes"`
+	IsUseDomainName                         bool                 `json:"is_use_domain_name"`
 }
 
 type RuntimeConfiguration struct {
