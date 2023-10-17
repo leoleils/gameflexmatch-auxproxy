@@ -96,8 +96,11 @@ func main() {
 	//根据模式不同选择不同的参数配置方式
 	// mode为pod，为容器化加载模式， 选择通过appG初始化参数
 	// 否则采用原有的参数配置方式
-	getConfig(mode, gatewayaddress, hostname) // 拿到IP  FleetID ScalingGroupID InstanceID PublicIP PrivateIP
-
+	err = getConfig(mode, gatewayaddress, hostname) // 拿到IP  FleetID ScalingGroupID InstanceID PublicIP PrivateIP
+	if err != nil {
+		log.RunLogger.Errorf("[auxproxy main] failed to get VM instance or POD instance config , err : %v", err)
+		return
+	}
 	// 5. let config manager to get runtime config
 	configmanager.ConfMgr.Work()
 
@@ -135,7 +138,7 @@ func main() {
 
 }
 
-func getConfig(mode, gatewayaddress, hostname string) {
+func getConfig(mode, gatewayaddress, hostname string) error {
 	if mode == "POD" {
 		// init gateway client
 		clients.InitGatewayClient(gatewayaddress)
@@ -144,7 +147,7 @@ func getConfig(mode, gatewayaddress, hostname string) {
 		err := configmanager.InitConfigManagerFromAppG(60*time.Second, hostname, gatewayaddress) // default config fetch interval
 		if err != nil {
 			log.RunLogger.Errorf("[main] failed to init config manager for %v", err)
-			return
+			return err
 		}
 
 	} else {
@@ -153,11 +156,12 @@ func getConfig(mode, gatewayaddress, hostname string) {
 
 		if err != nil {
 			log.RunLogger.Errorf("[main] failed to init config manager for %v", err)
-			return
+			return err
 		}
 		//  init gateway client
 		clients.InitGatewayClient(configmanager.ConfMgr.GatewayAddr)
 	}
+	return nil
 }
 
 func getDomainNameConfig() error {
@@ -192,7 +196,6 @@ func postIpAndMetadataToAppGateway(configToAppG configmanager.IPConfigToAppG) (d
 			return
 		}
 		cli := clients.NewHttpsClientWithoutCerts()
-		// 记得补全地址
 		req, err := clients.NewRequest("POST",
 			fmt.Sprintf("https://%s/v1/post-ipConfigInfo", configmanager.ConfMgr.GatewayAddr),
 			map[string][]string{}, bytes.NewReader(reqBody))
