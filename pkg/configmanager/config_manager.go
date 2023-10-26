@@ -25,7 +25,7 @@ const (
 )
 
 const (
-	maxRetry         = 10
+	MaxRetry         = 10
 	WaitTimeInterval = 2
 )
 
@@ -79,6 +79,19 @@ type configFromAppG struct {
 	ProjectID      string `json:"project_id"`
 }
 
+type IPConfigToAppG struct {
+	PublicIP       string `json:"public_ip"`
+	ScalingGroupID string `json:"scaling_group_id"`
+	InstanceID     string `json:"instance_id"`
+}
+
+type DomainNameConfig struct {
+	DomainName string `json:"domain_name"`
+	IsCheck    bool   `json:"is_check"`
+}
+
+var DomainNameInfo *DomainNameConfig
+
 var ConfMgr *ConfigManager
 
 // InitConfigManager init config manager
@@ -105,7 +118,7 @@ func InitConfigManager(interval time.Duration) (retErr error) {
 
 		var instanceID, publicIP, privateIP string
 		var errNew error
-		for retry := 0; retry < maxRetry; retry++ {
+		for retry := 0; retry < MaxRetry; retry++ {
 			instanceID, publicIP, privateIP, errNew = parseParam()
 			if errNew != nil {
 				retErr = err
@@ -294,7 +307,7 @@ func getFleetIDAndGWAddrAndScalingGroupID() (string, string, string, error) {
 	var buf []byte
 	reqOK := false
 	// 获取user_data参数，失败每隔2s重试一次，最多10次
-	for i := 0; i < maxRetry && reqOK == false; i++ {
+	for i := 0; i < MaxRetry && reqOK == false; i++ {
 		code, buf, _, err = clients.DoRequest(cli, req)
 		if err != nil || code != http.StatusOK {
 			log.RunLogger.Errorf("[config manager] get user_data error:%+v", err)
@@ -356,7 +369,7 @@ func GetMetaDataConfig() (*Meta, error) {
 	var reqErr error
 	reqOK := false
 	// 获取metadata参数，失败每隔2s重试一次，最多10次
-	for i := 0; i < maxRetry && reqOK == false; i++ {
+	for i := 0; i < MaxRetry && reqOK == false; i++ {
 		code, buf, _, reqErr = clients.DoRequest(cli, req)
 		if reqErr != nil || code != http.StatusOK {
 			time.Sleep(WaitTimeInterval * time.Second)

@@ -1,0 +1,14 @@
+{
+    "keys": {
+        "auxproxy": {
+            "enable": false,
+            "ak": "",
+            "sk": ""
+        },
+        "aass": {
+            "enable": false,
+            "ak": "",
+            "sk": ""
+        }
+    }
+}

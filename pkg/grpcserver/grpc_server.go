@@ -6,7 +6,6 @@ package grpcserver
 import (
 	"context"
 	"fmt"
-	"google.golang.org/grpc"
 	"net"
 	"os/exec"
 	"regexp"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"google.golang.org/grpc"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/common"
