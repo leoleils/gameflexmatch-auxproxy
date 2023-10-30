@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/restorer"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -15,8 +16,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/restorer"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/config"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/buildmanager"
@@ -58,9 +57,7 @@ func ReturnErr(err error) {
 
 func main() {
 	flag.Parse()
-
 	ReturnErr(log.InitLog())
-
 	if config.Opts.EnableTest {
 		log.RunLogger.Infof("Start auxproxy success")
 		return
@@ -73,15 +70,6 @@ func main() {
 		return
 	}
 
-	//获取环境变量：mode，hostname，gatewayaddress
-	var mode string
-	if config.Opts.InitMode != "" {
-		mode = config.Opts.InitMode
-	}
-	mode = os.Getenv("INSTANCE_TYPE")
-	hostname := os.Getenv("HOSTNAME")
-	gatewayaddress := os.Getenv("GATEWAYADDRESS")
-
 	// 1. init process manager
 	processmanager.InitProcessManager()
 
@@ -93,10 +81,8 @@ func main() {
 	}
 	log.RunLogger.Infof("auxproxyaddr %s, port %s", config.Opts.AuxProxyAddr, p)
 
-	//根据模式不同选择不同的参数配置方式
-	// mode为pod，为容器化加载模式， 选择通过appG初始化参数
-	// 否则采用原有的参数配置方式
-	err = getConfig(mode, gatewayaddress, hostname) // 拿到IP  FleetID ScalingGroupID InstanceID PublicIP PrivateIP
+	//3. 根据模式不同选择不同的参数配置方式  mode为pod，为容器化加载模式， 选择通过appG初始化参数;否则采用原有的参数配置方式
+	err = getConfig() // 拿到IP  FleetID ScalingGroupID InstanceID PublicIP PrivateIP
 	if err != nil {
 		log.RunLogger.Errorf("[auxproxy main] failed to get VM instance or POD instance config , err : %v", err)
 		return
@@ -107,27 +93,18 @@ func main() {
 	// wait for config manager to get config
 	<-configmanager.ConfMgr.ConfigGetChan
 
-	if configmanager.ConfMgr.Config.InstanceConfig.IsUseDomainName {
-		err = getDomainNameConfig() // 获取域名配置信息
-		if err != nil {
-			return
-		}
-		if configmanager.DomainNameInfo.IsCheck == false {
-			log.RunLogger.Errorf("failed to parse domainName: %s ", configmanager.DomainNameInfo.DomainName)
-			return
-		}
-	}
-
-	// 6. init and start grpc server
-	grpcserver.InitGrpcServer(configmanager.ConfMgr.Config.FleetID, configmanager.ConfMgr.Config.InstanceID,
-		config.Opts.GrpcAddr)
-	err = grpcserver.GServer.Work()
+	err = checkDomainName(configmanager.ConfMgr.Config.InstanceConfig.IsUseDomainName)
 	if err != nil {
+		log.RunLogger.Errorf("Invalid domain name , err : %v", err)
 		return
 	}
-	httpserver.InitHttpServer(config.Opts.AuxProxyAddr)
-	httpserver.Server.Work()
 
+	// 6. init and start servers
+	err = InitServers()
+	if err != nil {
+		log.RunLogger.Errorf("failed to init server , err : %v", err)
+		return
+	}
 	// 7. let process manager to start process
 	restorer.Work()
 	processmanager.ProcessMgr.Work()
@@ -138,7 +115,44 @@ func main() {
 
 }
 
-func getConfig(mode, gatewayaddress, hostname string) error {
+func InitServers() error {
+	// init grpc server
+	grpcserver.InitGrpcServer(configmanager.ConfMgr.Config.FleetID, configmanager.ConfMgr.Config.InstanceID,
+		config.Opts.GrpcAddr)
+	err := grpcserver.GServer.Work()
+	if err != nil {
+		return err
+	}
+	// init http server
+	httpserver.InitHttpServer(config.Opts.AuxProxyAddr)
+	httpserver.Server.Work()
+	return nil
+}
+
+func checkDomainName(isUseDomainName bool) error {
+	if !isUseDomainName {
+		return nil
+	}
+	err := getDomainNameConfig() // 获取域名配置信息
+	if err != nil {
+		return err
+	}
+	if configmanager.DomainNameInfo.IsCheck == false {
+		log.RunLogger.Errorf("failed to parse domainName:%s", configmanager.DomainNameInfo.DomainName)
+		return fmt.Errorf("failed to parse domainName: %s ", configmanager.DomainNameInfo.DomainName)
+	}
+	return nil
+}
+
+func getConfig() error {
+	//获取环境变量：mode，hostname，gatewayaddress
+	var mode string
+	if config.Opts.InitMode != "" {
+		mode = config.Opts.InitMode
+	}
+	mode = os.Getenv("INSTANCE_TYPE")
+	hostname := os.Getenv("HOSTNAME")
+	gatewayaddress := os.Getenv("GATEWAYADDRESS")
 	if mode == "POD" {
 		// init gateway client
 		clients.InitGatewayClient(gatewayaddress)
