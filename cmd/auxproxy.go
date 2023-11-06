@@ -4,22 +4,20 @@
 package main
 
 import (
-	"bytes"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/restorer"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
-	"sync"
 	"syscall"
 	"time"
+
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/restorer"
 
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/config"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/buildmanager"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/configmanager"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/dnsmanager"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/grpcserver"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/httpserver"
 	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/processmanager"
@@ -133,11 +131,12 @@ func checkDomainName(isUseDomainName bool) error {
 	if !isUseDomainName {
 		return nil
 	}
-	err := getDomainNameConfig() // 获取域名配置信息
+	err := dnsmanager.GetDomainNameConfig() // 获取域名配置信息
 	if err != nil {
+		log.RunLogger.Errorf("parse domainName:%s error:%+v", configmanager.DomainNameInfo.DomainName,err)
 		return err
 	}
-	if configmanager.DomainNameInfo.IsCheck == false {
+	if !configmanager.DomainNameInfo.IsCheck {
 		log.RunLogger.Errorf("failed to parse domainName:%s", configmanager.DomainNameInfo.DomainName)
 		return fmt.Errorf("failed to parse domainName: %s ", configmanager.DomainNameInfo.DomainName)
 	}
@@ -176,68 +175,4 @@ func getConfig() error {
 		clients.InitGatewayClient(configmanager.ConfMgr.GatewayAddr)
 	}
 	return nil
-}
-
-func getDomainNameConfig() error {
-	var err error
-	// 获取MetaData
-	configToAppG := configmanager.IPConfigToAppG{
-		PublicIP:       configmanager.ConfMgr.Config.PublicIP,
-		ScalingGroupID: configmanager.ConfMgr.Config.ScalingGroupID,
-		InstanceID:     configmanager.ConfMgr.Config.InstanceID,
-	}
-	var domainNameConf configmanager.DomainNameConfig
-	domainNameConf, err = postIpAndMetadataToAppGateway(configToAppG)
-	if err != nil {
-		log.RunLogger.Infof(" getDomainNameConfig failed from AppGateway, err:%v", err)
-		return err
-	}
-	// 保存在全局变量中
-	configmanager.DomainNameInfo = &configmanager.DomainNameConfig{
-		DomainName: domainNameConf.DomainName,
-		IsCheck:    domainNameConf.IsCheck,
-	}
-	return nil
-}
-
-func postIpAndMetadataToAppGateway(configToAppG configmanager.IPConfigToAppG) (domainNameConf configmanager.DomainNameConfig, retErr error) {
-	once := sync.Once{}
-	once.Do(func() {
-		reqBody, err := json.Marshal(configToAppG)
-		if err != nil {
-			log.RunLogger.Errorf("[gateway client] failed to marshal iPAndMetadata's request , err: %s", err)
-			retErr = err
-			return
-		}
-		cli := clients.NewHttpsClientWithoutCerts()
-		req, err := clients.NewRequest("POST",
-			fmt.Sprintf("https://%s/v1/post-ipConfigInfo", configmanager.ConfMgr.GatewayAddr),
-			map[string][]string{}, bytes.NewReader(reqBody))
-		if err != nil {
-			log.RunLogger.Errorf("[gateway client] failed to create a iPAndMetadata's request , err: %s", err)
-			retErr = err
-			return
-		}
-		var code int
-		var buf []byte
-		code, buf, _, err = clients.DoRequest(cli, req)
-		if err != nil {
-			log.RunLogger.Errorf("[gateway client] failed to post IP and Metadata request to AppGateway, error %s", err)
-			retErr = err
-			return
-		}
-		if code != http.StatusOK {
-			log.RunLogger.Errorf("[gateway client] failed to post IP and Metadata request to AppGateway, "+
-				"status code is %d", code)
-			retErr = fmt.Errorf("expected status code %d, get status code %d", http.StatusOK, code)
-			return
-		}
-		err = json.Unmarshal(buf, &domainNameConf)
-		if err != nil {
-			log.RunLogger.Errorf("[gateway client] failed to unmarshal DomainNameConfig response for %v", err)
-			retErr = err
-			return
-		}
-	})
-	return
 }
