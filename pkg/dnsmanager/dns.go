@@ -64,7 +64,6 @@ func PostIpAndMetadataToAppGateway(configToAppG configmanager.IPConfigToAppG) (d
 		return
 	}
 	cli := clients.NewHttpsClientWithoutCerts()
-	// 记得补全地址
 	req, err := clients.NewRequest("POST",
 		fmt.Sprintf("https://%s/v1/post-ipConfigInfo", configmanager.ConfMgr.GatewayAddr),
 		map[string][]string{}, bytes.NewReader(reqBody))
