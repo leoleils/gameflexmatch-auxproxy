@@ -12,3 +12,7 @@ const (
 )
 
 const AppProcessIDPrefix = "app-process-"
+
+const DefaultMaxRetry = 3
+const DefaultWaitSecond = 5
+const DefaultSecondlBeforeParseDomainName = 30
