@@ -24,6 +24,7 @@ type AppProcess struct {
 	ServerSessionActivationTimeoutSeconds   int    `json:"server_session_activation_timeout_seconds"`
 	LaunchPath                              string `json:"launch_path"`
 	Parameters                              string `json:"parameters"`
+	DomainName                              string `json:"domain_name"`
 }
 
 type AppProcessList struct {
@@ -47,6 +48,7 @@ type RegisterAppProcessRequest struct {
 	ServerSessionActivationTimeoutSeconds   int    `json:"server_session_activation_timeout_seconds" validate:"required,gte=1,lte=600"`
 	LaunchPath                              string `json:"launch_path" validate:"required,gte=1,lte=2147483647"`
 	Parameters                              string `json:"parameters" validate:"omitempty,min=0,max=2147483647"`
+	DomainName                              string `json:"domain_name"`
 }
 
 type RegisterAppProcessResponse struct {

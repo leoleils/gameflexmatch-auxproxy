@@ -30,7 +30,9 @@ func registerProcess(pid int, bizPid int, launchPath string, parameters string) 
 		LaunchPath:                              launchPath,
 		Parameters:                              parameters,
 	}
-
+	if configmanager.DomainNameInfo != nil {
+		registerReq.DomainName = configmanager.DomainNameInfo.DomainName
+	}
 	return clients.GWClient.RegisterProcess(registerReq)
 }
 
