@@ -31,7 +31,9 @@ var state = CleanUpStateReserved
 const (
 	BaseWaitTime = 3
 	ListServerSessionWaitSeconds = 30
+	WaitProcessStartSeconds	   = 180
 )
+
 // StartCleanUp start cleanup
 func StartCleanUp(ctx *context.Context) {
 	if state == CleanUpStateCleaning || state == CleanUpStateFinished {
@@ -66,6 +68,10 @@ func StartCleanUp(ctx *context.Context) {
 		// invoke OnProcessTerminate func to all processes
 		defaultTerminationTime := 60
 		for _, pro := range pros {
+			if pro.Client == nil {
+				log.RunLogger.Errorf("[cleaner] failed to get process %d client; %+v", pro)
+				continue
+			}
 			_, err := pro.Client.OnProcessTerminate(context2.Background(),
 				&processservice.ProcessTerminateRequest{TerminationTime: int64(defaultTerminationTime)})
 			if err != nil {
@@ -112,8 +118,39 @@ func StopManager() {
 	// sleep 3s 等待auxproxy其他业务结束
 	log.RunLogger.Infof("[cleaner] wait auxproxy manager stop %d second", BaseWaitTime)
 	time.Sleep(BaseWaitTime * time.Second)
-	
+
+	// 这里需要校验是否有未启动完成的进程
+	seconds := 0
+	for seconds < WaitProcessStartSeconds {
+		if !checkIsProcessStarting() {
+			break
+		}
+		seconds += 3
+	}
+	log.RunLogger.Infof("[cleaner] finish to stop process manager")
 }
+
+func checkIsProcessStarting() bool {
+	notStartProcessCount := 0
+	processmanager.ProcessMgr.ProcessMux.RLock()
+	defer processmanager.ProcessMgr.ProcessMux.RUnlock()
+	for _, pro := range processmanager.ProcessMgr.Processes {
+		if pro.Id == "" || pro.Client == nil {
+			log.RunLogger.Warnf("[cleaner] process not finish starting: launch pid: %s", pro.Pid)
+			notStartProcessCount++
+		}
+	}
+	if notStartProcessCount == 0 {
+		log.RunLogger.Infof("[cleaner] finish to start all process, wait %s seconds to start cleanup work", BaseWaitTime)
+		time.Sleep(BaseWaitTime * time.Second)
+		return false
+	}
+	log.RunLogger.Infof("[cleaner] there are %d process not finishing starting, wait %d seconds", 
+			notStartProcessCount, BaseWaitTime)
+	time.Sleep(BaseWaitTime * time.Second)
+	return true
+}
+
 func handleProcess(pro *processmanager.Process, wg *sync.WaitGroup) {
 	ctx, cancel := context2.WithCancel(context2.Background())
 	go _handlerProcess(pro, cancel)
