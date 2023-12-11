@@ -30,6 +30,7 @@ const (
 	maxLevel                   = 3
 	retryTimes                 = 3
 	sleepSecond                = 1
+
 )
 
 type BasicProcessInfo struct {
@@ -262,7 +263,6 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 
 	// 绑定health checker
 	process.BizPid = pid
-	process.Id = res.AppProcess.ID
 	process.GrpcPort = grpcPort
 	process.ClientPort = clientPort
 	process.LogPath = logPath
@@ -273,7 +273,7 @@ func (p *ProcessManager) RegisterProcess(pid int, clientPort, grpcPort int, logP
 
 	cli := processservice.NewProcessGrpcSdkServiceClient(conn)
 	process.Client = cli
-
+	process.Id = res.AppProcess.ID
 	// 上报appgateway补充process信息
 	_, err = updateProcess(clientPort, grpcPort, logPath, res.AppProcess.ID)
 	if err != nil {
@@ -327,7 +327,7 @@ func (p *ProcessManager) InitBizPid(pid int) *Process {
 		curPid = ppid
 	}
 
-	log.RunLogger.Infof("[process manager] can not fetch process or parent process by pid %d,"+
+	log.RunLogger.Errorf("[process manager] can not fetch process or parent process by pid %d,"+
 		"the process is invalid", pid)
 	return nil
 }
