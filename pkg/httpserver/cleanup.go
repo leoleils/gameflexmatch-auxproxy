@@ -72,11 +72,9 @@ func StartCleanUp(ctx *context.Context) {
 				log.RunLogger.Errorf("[cleaner] failed to get process %d client; %+v", pro)
 				continue
 			}
-			_, err := pro.Client.OnProcessTerminate(context2.Background(),
-				&processservice.ProcessTerminateRequest{TerminationTime: int64(defaultTerminationTime)})
+			_, err := pro.Client.OnProcessTerminate(context2.Background(), &processservice.ProcessTerminateRequest{TerminationTime: int64(defaultTerminationTime)})
 			if err != nil {
-				log.RunLogger.Errorf("[cleaner] failed to invoke on process %d terminate to process for %v",
-					pro.Pid, err)
+				log.RunLogger.Errorf("[cleaner] failed to invoke on process %d terminate to process for %v", pro.Pid, err)
 			} else {
 				log.RunLogger.Infof("[cleaner] succeed to invoke onProcessTerminate to process %d", pro.Pid)
 			}
@@ -103,7 +101,6 @@ func StartCleanUp(ctx *context.Context) {
 	}()
 
 	ctx.Output.SetStatus(http.StatusOK)
-	return
 }
 
 
