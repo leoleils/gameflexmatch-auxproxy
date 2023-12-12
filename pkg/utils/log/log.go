@@ -45,6 +45,7 @@ func InitLog() error {
 	if err != nil {
 		return fmt.Errorf("init run logger error %v", err)
 	}
+	RunLogger.Infof("[logger] success to init run logger")
 	return nil
 }
 
@@ -66,7 +67,7 @@ func RewriteStderrFile() error {
 	runtime.SetFinalizer(StdErrFileHandler, func(fd *os.File) {
 		fd.Close()
 	})
-	RunLogger.Infof("success to init catching painc log")
+	RunLogger.Infof("[logger] success to init catching painc log")
 
 	return nil
 }
