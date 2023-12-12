@@ -55,13 +55,11 @@ func RewriteStderrFile() error {
   	}
 	file, err := os.OpenFile(outputPathDir + "/fatal.log", os.O_RDWR|os.O_CREATE|os.O_APPEND, 0666)
 	if err != nil {
-			fmt.Println(err)
 		return err
 	}
 	StdErrFileHandler = file //把文件句柄保存到全局变量，避免被GC回收
 
 	if err = syscall.Dup2(int(file.Fd()), int(os.Stderr.Fd())); err != nil {
-		fmt.Println(err)
 		return err
 	}
 	// 内存回收前关闭文件描述符
