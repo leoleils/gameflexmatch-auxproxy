@@ -4,5 +4,5 @@
 package log
 
 const (
-	outputPathDir = "C:/Program Files/auxproxy/logs"
+	outputPathDir = "C:/Program Files/auxproxy/log"
 )
