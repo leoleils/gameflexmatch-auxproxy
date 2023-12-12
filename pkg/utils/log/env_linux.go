@@ -4,5 +4,5 @@
 package log
 
 const (
-	outputPathDir = "/etc/auxproxy/logs"
+	outputPathDir = "/etc/auxproxy/log"
 )

@@ -5,6 +5,9 @@ package log
 
 import (
 	"fmt"
+	"os"
+	"runtime"
+	"syscall"
 
 	"github.com/beego/beego/v2/server/web/context"
 	"go.uber.org/zap"
@@ -15,6 +18,9 @@ import (
 var (
 	RunLogger *FMLogger
 )
+
+// 捕获panic日志
+var StdErrFileHandler *os.File
 
 // GetTraceLogger get trace logger from context
 func GetTraceLogger(ctx *context.Context) *FMLogger {
@@ -39,6 +45,28 @@ func InitLog() error {
 	if err != nil {
 		return fmt.Errorf("init run logger error %v", err)
 	}
+	return nil
+}
+
+// catch panic
+func RewriteStderrFile() error {
+    if runtime.GOOS == "windows" {
+		return nil
+  	}
+	file, err := os.OpenFile(outputPathDir + "/fatal.log", os.O_RDWR|os.O_CREATE|os.O_APPEND, 0666)
+	if err != nil {
+		return err
+	}
+	StdErrFileHandler = file //把文件句柄保存到全局变量，避免被GC回收
+
+	if err = syscall.Dup2(int(file.Fd()), int(os.Stderr.Fd())); err != nil {
+		return err
+	}
+	// 内存回收前关闭文件描述符
+	runtime.SetFinalizer(StdErrFileHandler, func(fd *os.File) {
+		fd.Close()
+	})
+	RunLogger.Infof("success to init catching painc log")
 
 	return nil
 }
