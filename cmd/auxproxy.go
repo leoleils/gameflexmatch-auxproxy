@@ -60,6 +60,7 @@ func main() {
 		log.RunLogger.Infof("Start auxproxy success")
 		return
 	}
+	ReturnErr(log.RewriteStderrFile())
 	ReturnErr(config.Init())
 	ReturnErr(hhmac.InitHMACKey())
 	// 如果命令行启用了应用下载功能，下载完成后直接结束进程
