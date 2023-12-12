@@ -64,7 +64,10 @@ func RewriteStderrFile() error {
 	}
 	// 内存回收前关闭文件描述符
 	runtime.SetFinalizer(StdErrFileHandler, func(fd *os.File) {
-		fd.Close()
+		err := fd.Close()
+		if err != nil {
+			return
+		}
 	})
 	RunLogger.Infof("success to init catching painc log")
 
