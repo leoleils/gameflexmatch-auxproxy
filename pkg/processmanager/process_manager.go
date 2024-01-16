@@ -30,7 +30,6 @@ const (
 	maxLevel                   = 3
 	retryTimes                 = 3
 	sleepSecond                = 1
-
 )
 
 type BasicProcessInfo struct {
@@ -179,9 +178,8 @@ func (p *ProcessManager) GetAllBasicProcessInfos() []*BasicProcessInfo {
 
 // GetAllRunningProcesses 获取全部的运行进程
 func (p *ProcessManager) GetAllRunningProcesses() []*Process {
-	processCopy := make([]*Process, len(p.Processes))
-
 	p.ProcessMux.RLock()
+	processCopy := make([]*Process, len(p.Processes))
 	copy(processCopy, p.Processes)
 	p.ProcessMux.RUnlock()
 
