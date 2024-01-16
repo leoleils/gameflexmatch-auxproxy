@@ -29,9 +29,9 @@ const (
 var state = CleanUpStateReserved
 
 const (
-	BaseWaitTime = 3
+	BaseWaitTime                 = 3
 	ListServerSessionWaitSeconds = 30
-	WaitProcessStartSeconds	   = 180
+	WaitProcessStartSeconds      = 180
 )
 
 // StartCleanUp start cleanup
@@ -50,7 +50,7 @@ func StartCleanUp(ctx *context.Context) {
 		// update all processes state to terminating
 		pros := processmanager.ProcessMgr.GetAllRunningProcesses()
 		for _, pro := range pros {
-			if pro.Id == "" {
+			if pro == nil || pro.Id == "" {
 				// 对内存中的进程数据未在appgateway中注册的场景特判，若ID为空，则代表未注册成功
 				continue
 			}
@@ -68,7 +68,7 @@ func StartCleanUp(ctx *context.Context) {
 		// invoke OnProcessTerminate func to all processes
 		defaultTerminationTime := 60
 		for _, pro := range pros {
-			if pro.Client == nil {
+			if pro == nil || pro.Client == nil {
 				log.RunLogger.Errorf("[cleaner] failed to get process %d client; %+v", pro)
 				continue
 			}
@@ -86,7 +86,7 @@ func StartCleanUp(ctx *context.Context) {
 		wg.Add(len(pros))
 		for _, pro := range pros {
 			// TODO: 是否要设置超时
-			if pro.Id == "" {
+			if pro == nil || pro.Id == "" {
 				// 对内存中的进程数据未在appgateway中注册的场景特判，若ID为空，则代表未注册成功，跳过
 				continue
 			}
@@ -102,7 +102,6 @@ func StartCleanUp(ctx *context.Context) {
 
 	ctx.Output.SetStatus(http.StatusOK)
 }
-
 
 func StopManager() {
 	// stop config manager
@@ -142,8 +141,8 @@ func checkIsProcessStarting() bool {
 		time.Sleep(BaseWaitTime * time.Second)
 		return false
 	}
-	log.RunLogger.Infof("[cleaner] there are %d process not finishing starting, wait %d seconds", 
-			notStartProcessCount, BaseWaitTime)
+	log.RunLogger.Infof("[cleaner] there are %d process not finishing starting, wait %d seconds",
+		notStartProcessCount, BaseWaitTime)
 	time.Sleep(BaseWaitTime * time.Second)
 	return true
 }
@@ -173,13 +172,13 @@ func _handlerProcess(process *processmanager.Process, cancelFunc context2.Cancel
 
 	// 获取这个pro的全部server session，获取失败则重试，根据会话保护时间计算重试次数，每次间隔30s
 	cfg := configmanager.ConfMgr.Config.InstanceConfig
-	waitTimes := (cfg.ServerSessionProtectionTimeLimitMinutes * 60) / ListServerSessionWaitSeconds + 1
+	waitTimes := (cfg.ServerSessionProtectionTimeLimitMinutes*60)/ListServerSessionWaitSeconds + 1
 	var res *apis.ListServerSessionResponse
 	var err error
 	for i := 0; i < waitTimes; i++ {
 		res, err = clients.GWClient.ListServerSessions(process.Id)
 		if err != nil {
-			log.RunLogger.Errorf("[cleaner] failed to list server session from appgateway: %v, retry times: %d",err, i)
+			log.RunLogger.Errorf("[cleaner] failed to list server session from appgateway: %v, retry times: %d", err, i)
 			time.Sleep(ListServerSessionWaitSeconds * time.Second)
 			continue
 		}
@@ -299,13 +298,13 @@ func CheckActivatingSS() {
 	cfg := configmanager.ConfMgr.Config.InstanceConfig
 	serverSessionActivatingTimeOutTime := cfg.RuntimeConfiguration.ServerSessionActivationTimeoutSeconds
 	if err != nil {
-		log.RunLogger.Errorf("[cleaner] failed to get activating server session from db for %v, sleep %d seconds to clean", 
+		log.RunLogger.Errorf("[cleaner] failed to get activating server session from db for %v, sleep %d seconds to clean",
 			err, serverSessionActivatingTimeOutTime)
 		time.Sleep(time.Duration(serverSessionActivatingTimeOutTime) * time.Second)
 		return
-	} 
+	}
 	if len(res.ServerSessions) > 0 {
-		log.RunLogger.Infof("[cleaner] this instance exist %d activating server sessions, sleep %d seconds to clean", 
+		log.RunLogger.Infof("[cleaner] this instance exist %d activating server sessions, sleep %d seconds to clean",
 			len(res.ServerSessions), serverSessionActivatingTimeOutTime)
 		time.Sleep(time.Duration(serverSessionActivatingTimeOutTime) * time.Second)
 		return
