@@ -5,7 +5,6 @@ package config
 
 import (
 	"fmt"
-	"io/ioutil"
 	"strconv"
 	"strings"
 
@@ -22,6 +21,29 @@ const (
 	LogLevelDebug = "debug"
 	LogLevelInfo  = "info"
 )
+
+// 实际使用时不开启Hmac签名协议，在这里直接指定抑制
+const clientHmac = `
+{
+	"keys": {
+		"agw": {
+			"enable": false,
+			"ak": "auxproxy_ak_assigned_by_agw",
+			"sk": ""
+		}
+	}
+}
+`
+const serverHmac = `{
+	"auth_enable": false,
+    "expire_seconds": 600,
+    "keys": [
+        {
+            "ak": "agw_ak_assigned_by_auxproxy",
+            "sk": ""
+        }
+    ]
+}`
 
 var (
 	// Opts flag 配置项
@@ -107,20 +129,22 @@ func initHmacSettings() error {
 		bytes []byte
 		err   error
 	)
-
+	
 	// 本地访问远端配置
-	if bytes, err = ioutil.ReadFile(ClientHmacConfFilePath); err != nil {
-		return errors.New("read client hmac conf file err")
-	}
+	// if bytes, err = ioutil.ReadFile(ClientHmacConfFilePath); err != nil {
+	// 	return errors.New("read client hmac conf file err")
+	// }
+	bytes = []byte(clientHmac)
 	err = utils.ToObject(bytes, &ClientHmacConf)
 	if err != nil {
 		return errors.New("unmarshal env ClientHmacConf err")
 	}
 
 	// 远端访问本地配置
-	if bytes, err = ioutil.ReadFile(ServerHmacConfFilePath); err != nil {
-		return errors.New("read server hmac conf file err")
-	}
+	// if bytes, err = ioutil.ReadFile(ServerHmacConfFilePath); err != nil {
+	// 	return errors.New("read server hmac conf file err")
+	// }
+	bytes = []byte(serverHmac)
 	err = utils.ToObject(bytes, &ServerHmacConf)
 	if err != nil {
 		return errors.New("unmarshal env ServerHmacConf err")
