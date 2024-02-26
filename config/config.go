@@ -130,20 +130,12 @@ func initHmacSettings() error {
 		err   error
 	)
 	
-	// 本地访问远端配置
-	// if bytes, err = ioutil.ReadFile(ClientHmacConfFilePath); err != nil {
-	// 	return errors.New("read client hmac conf file err")
-	// }
 	bytes = []byte(clientHmac)
 	err = utils.ToObject(bytes, &ClientHmacConf)
 	if err != nil {
 		return errors.New("unmarshal env ClientHmacConf err")
 	}
 
-	// 远端访问本地配置
-	// if bytes, err = ioutil.ReadFile(ServerHmacConfFilePath); err != nil {
-	// 	return errors.New("read server hmac conf file err")
-	// }
 	bytes = []byte(serverHmac)
 	err = utils.ToObject(bytes, &ServerHmacConf)
 	if err != nil {
