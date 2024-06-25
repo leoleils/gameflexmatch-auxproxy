@@ -143,7 +143,7 @@ func handleExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
 				log.RunLogger.Errorf("[restorer] failed to create process to health checker for %v", err)
 				return
 			}
-			log.RunLogger.Infof("[restoer] success handle existed processes %s", pro.ID)
+			log.RunLogger.Infof("[restorer] success handle existed processes %s", pro.ID)
 		}(pro)
 	}
 	selfwg.Wait()
