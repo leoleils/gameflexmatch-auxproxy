@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
+    "net"
 	"net/http"
 	"sync"
 
@@ -82,10 +83,19 @@ func BeforeFilter(ctx *context.Context) {
 }
 
 // Work let http server work
-func (h *HttpSever) Work() {
-	go func() {
-		h.httpServer.Run(h.Addr)
-	}()
+func (h *HttpSever) Work() error {
+	go h.httpServer.Run(h.Addr)
+    time.Sleep(500 * time.Millisecond)
+    conn, err := net.Dial("tcp", h.Addr)
+	if err != nil {
+		// 端口未被占用
+		log.RunLogger.Errorf("Http server run failed: %+v", err)
+		return err
+	}
+	// 关闭连接
+	conn.Close()
+	// 端口被占用
+	return nil
 }
 
 // Response response
