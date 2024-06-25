@@ -124,7 +124,10 @@ func InitServers() error {
 	}
 	// init http server
 	httpserver.InitHttpServer(config.Opts.AuxProxyAddr)
-	httpserver.Server.Work()
+	err = httpserver.Server.Work()
+    if err != nil {
+        return err
+    }
 	return nil
 }
 
