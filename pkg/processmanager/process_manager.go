@@ -423,7 +423,7 @@ func (p *ProcessManager) work() {
 
 func (p *ProcessManager) launchProcess() {
 	// start new process
-	log.RunLogger.Infof("[process manager] luanch process")
+	log.RunLogger.Infof("[process manager] launch process")
 	var newToBeStartedPros []*BasicProcessInfo
 	p.ToBeStartedProcessMux.Lock()
 	for _, toBeStartedPro := range p.ToBeStartedProcess {
