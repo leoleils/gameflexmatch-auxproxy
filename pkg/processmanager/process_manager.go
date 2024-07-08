@@ -401,18 +401,18 @@ func (p *ProcessManager) work() {
 		case <-healthCheckTicker.C:
 			// 复制一份避免加锁,可以这样做是因为health check，如果去health check一个已经remove的process
 			// 不会造成任何影响；可以被移除的一定是已经出现退出的进程，对一个退出的进程做health checker没有影响
-			processCopy := make([]*Process, len(p.Processes))
 			p.ProcessMux.RLock()
+            processCopy := make([]*Process, len(p.Processes))
 			copy(processCopy, p.Processes)
 			p.ProcessMux.RUnlock()
 
 			wg := sync.WaitGroup{}
-			wg.Add(len(p.Processes))
+			wg.Add(len(processCopy))
 			for _, process := range processCopy {
 				// 自管理进程
 				go func(process *Process) {
 					defer wg.Done()
-
+                    
 					p.healthCheck(process)
 				}(process)
 			}
