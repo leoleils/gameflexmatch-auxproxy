@@ -188,7 +188,7 @@ func (g *GrpcServer) ProcessEnding(ctx context.Context, req *auxproxyservice.Pro
 	r := &apis.UpdateAppProcessStateRequest{
 		State: common.AppProcessStateTerminated,
 	}
-	_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
+	_, err := clients.GWClient.UpdateProcessState(pro.Id, r, &pro.Mux)
 	if err != nil {
 		log.RunLogger.Errorf("[sdk server] failed to delete process to gateway for %v", err)
 		return &auxproxyservice.AuxProxyResponse{Error: errors.NewProcessEndingError(err.Error())},

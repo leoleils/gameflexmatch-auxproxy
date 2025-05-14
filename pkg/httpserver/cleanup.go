@@ -56,7 +56,7 @@ func StartCleanUp(ctx *context.Context) {
 			}
 			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminating}
 
-			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
+			_, err := clients.GWClient.UpdateProcessState(pro.Id, r, &pro.Mux)
 			if err != nil {
 				log.RunLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.Pid, err)
 			} else {
@@ -155,7 +155,7 @@ func handleProcess(pro *processmanager.Process, wg *sync.WaitGroup) {
 		// 处理完成所有的server session和client session，设置进程为Terminated（可能已经成功了）
 		processmanager.ProcessMgr.RemoveProcess(pro.Pid)
 		r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
-		_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
+		_, err := clients.GWClient.UpdateProcessState(pro.Id, r, &pro.Mux)
 		if err != nil {
 			log.RunLogger.Errorf("[cleaner] failed to update process %d state for %v", pro.Pid, err)
 		} else {
