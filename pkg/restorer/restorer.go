@@ -94,7 +94,7 @@ func handleNoExistProcesses(processes []apis.AppProcess, wg *sync.WaitGroup) {
 			r := &apis.UpdateAppProcessStateRequest{
 				State: common.AppProcessStateTerminated,
 			}
-			_, err := clients.GWClient.UpdateProcessState(pro.ID, r)
+			_, err := clients.GWClient.UpdateProcessState(pro.ID, r, nil)
 			if err != nil {
 				log.RunLogger.Errorf("[restorer] failed to update process %s state to %s for "+
 					"%v", pro.ID, common.AppProcessStateTerminated, err)

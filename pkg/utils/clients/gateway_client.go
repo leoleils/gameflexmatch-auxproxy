@@ -114,12 +114,16 @@ func (g *GatewayClient) UpdateProcess(id string, r *apis.UpdateAppProcessRequest
 }
 
 // UpdateProcessState update process state
-func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessStateRequest) (
+func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessStateRequest, processLock *sync.RWMutex) (
 	*apis.UpdateAppProcessStateResponse, error) {
 	data, err := json.Marshal(r)
 	if err != nil {
 		log.RunLogger.Errorf("[gateway client] failed to marshal update app process request for %v", err)
 		return nil, err
+	}
+	if processLock != nil {
+		processLock.RLock()
+		defer processLock.RUnlock()
 	}
 
 	req, err := NewRequest("PUT",

@@ -402,7 +402,7 @@ func (p *ProcessManager) work() {
 			// 复制一份避免加锁,可以这样做是因为health check，如果去health check一个已经remove的process
 			// 不会造成任何影响；可以被移除的一定是已经出现退出的进程，对一个退出的进程做health check没有影响
 			p.ProcessMux.RLock()
-            processCopy := make([]*Process, len(p.Processes))
+			processCopy := make([]*Process, len(p.Processes))
 			copy(processCopy, p.Processes)
 			p.ProcessMux.RUnlock()
 
@@ -412,9 +412,9 @@ func (p *ProcessManager) work() {
 				// 自管理进程
 				go func(process *Process) {
 					defer wg.Done()
-                    if process != nil {
-                        p.healthCheck(process)
-                    }	
+					if process != nil {
+						p.healthCheck(process)
+					}
 				}(process)
 			}
 			wg.Wait()
@@ -473,7 +473,7 @@ func (p *ProcessManager) receiveWaitSig() {
 				continue
 			}
 			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
-			_, err := clients.GWClient.UpdateProcessState(pro.Id, r)
+			_, err := clients.GWClient.UpdateProcessState(pro.Id, r, &pro.Mux)
 			if err != nil {
 				log.RunLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
 			}
@@ -511,7 +511,7 @@ func (p *ProcessManager) healthCheck(process *Process) {
 		pro, err := ps.FindProcess(process.Pid)
 		if err != nil || pro == nil {
 			r := &apis.UpdateAppProcessStateRequest{State: common.AppProcessStateTerminated}
-			_, err := clients.GWClient.UpdateProcessState(process.Id, r)
+			_, err := clients.GWClient.UpdateProcessState(process.Id, r, &process.Mux)
 			if err != nil {
 				log.RunLogger.Errorf("[health checker] set process %v to terminated to gateway", p)
 			}
@@ -532,7 +532,7 @@ func (p *ProcessManager) healthCheck(process *Process) {
 	r := &apis.UpdateAppProcessStateRequest{
 		State: process.Status,
 	}
-	_, err = clients.GWClient.UpdateProcessState(process.Id, r)
+	_, err = clients.GWClient.UpdateProcessState(process.Id, r, &process.Mux)
 	if err != nil {
 		log.RunLogger.Errorf("[process manager] failed to update process state for %v"+
 			" in health check", err)
