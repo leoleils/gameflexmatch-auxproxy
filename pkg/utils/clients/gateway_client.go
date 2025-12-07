@@ -5,13 +5,14 @@ package clients
 
 import (
 	"bytes"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
-	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"sync"
+
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/apis"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/hhmac"
+	"codehub-g.huawei.com/videocloud/mediaprocesscenter/auxproxy/pkg/utils/log"
 )
 
 const (
@@ -122,8 +123,9 @@ func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessSt
 		return nil, err
 	}
 	if processLock != nil {
-		processLock.RLock()
-		defer processLock.RUnlock()
+		log.RunLogger.Infof("process id %s, lock address %v", id, processLock)
+		processLock.Lock()
+		defer processLock.Unlock()
 	}
 
 	req, err := NewRequest("PUT",
@@ -145,7 +147,7 @@ func (g *GatewayClient) UpdateProcessState(id string, r *apis.UpdateAppProcessSt
 			"status code is %d", code)
 		return nil, fmt.Errorf("expected status code %d, get status code %d", http.StatusNoContent, code)
 	}
-
+	log.RunLogger.Infof("process id %s, success to update process state lock address %p", id, processLock)
 	return nil, nil
 }
 
